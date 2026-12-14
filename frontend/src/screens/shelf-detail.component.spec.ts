@@ -257,4 +257,69 @@ describe("shelf screen", () => {
     expect(component.books().length).toBe(0);
     expect(component.formError()).toContain("To Read is full at 50 books.");
   });
+
+  it("[AC-025] lists the shelf's books newest-first, each with its title, author and read status", async () => {
+    select("shf_1", "To Read");
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok([
+        {
+          id: "bk_newest",
+          title: "Piranesi",
+          author: "Susanna Clarke",
+          read: false,
+          createdAt: "2026-12-10T00:00:00",
+        },
+        {
+          id: "bk_middle",
+          title: "Jonathan Strange & Mr Norrell",
+          author: "Susanna Clarke",
+          read: true,
+          createdAt: "2026-12-05T00:00:00",
+        },
+        {
+          id: "bk_oldest",
+          title: "The Hobbit",
+          author: "J.R.R. Tolkien",
+          read: false,
+          createdAt: "2026-12-01T00:00:00",
+        },
+      ]),
+    );
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+
+    expect(component.books().map((b) => b.id)).toEqual(["bk_newest", "bk_middle", "bk_oldest"]);
+    expect(component.books()[1].read).toBe(true);
+    expect(component.books()[0].read).toBe(false);
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("Piranesi");
+    expect(text).toContain("Susanna Clarke");
+    expect(text).toContain("Jonathan Strange & Mr Norrell");
+    expect(text).toContain("The Hobbit");
+    expect(text).toContain("J.R.R. Tolkien");
+    expect(text).toContain("Read");
+    expect(text).toContain("Not read");
+
+    const firstTitleIndex = text.indexOf("Piranesi");
+    const secondTitleIndex = text.indexOf("Jonathan Strange & Mr Norrell");
+    const thirdTitleIndex = text.indexOf("The Hobbit");
+    expect(firstTitleIndex).toBeLessThan(secondTitleIndex);
+    expect(secondTitleIndex).toBeLessThan(thirdTitleIndex);
+  });
+
+  it("[AC-026] an empty shelf shows an empty list with no error", async () => {
+    select("shf_1", "To Read");
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+
+    expect(component.books().length).toBe(0);
+    expect(component.listError()).toBe("");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("Nothing on this shelf yet");
+    expect(text).not.toContain("did not come back from the server");
+  });
 });

@@ -18,9 +18,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -193,26 +191,6 @@ public class ApiController {
     bookRepository.deleteByShelf(shelf);
     shelveRepository.delete(shelf);
     return new DeleteShelveResponse(shelfId);
-  }
-
-  /**
-   * List books on one of the user's shelves, newest-first, with title, author and read status.
-   * Empty shelf returns an empty list.
-   */
-  @Operation(
-      operationId = "get_api_shelves_by_shelfid_books",
-      summary =
-          "List books on one of the user's shelves, newest-first, with title, author and read status. Empty shelf returns an empty list.")
-  @GetMapping("/api/shelves/{shelfId}/books")
-  public List<Map<String, Object>> getApiShelvesByShelfidBooks(
-      @PathVariable("shelfId") String shelfId) {
-    User owner = currentUser();
-    Shelve shelf = findOwnedShelf(shelfId, owner);
-    List<Map<String, Object>> response = new ArrayList<>();
-    for (Book book : bookRepository.findByShelfOrderByCreatedAtDesc(shelf)) {
-      response.add(bookResponse(book));
-    }
-    return response;
   }
 
   /** Toggle a book between read and not-read. Other users' books report not found. */
