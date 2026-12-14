@@ -24,7 +24,10 @@ public enum ErrorCode {
   SESSION_INVALID(HttpStatus.UNAUTHORIZED, "The session is invalid or has expired."),
 
   /** Shelf creation (or rename) was submitted with a name the user already has a shelf with. */
-  SHELF_NAME_TAKEN(HttpStatus.CONFLICT, "You already have a shelf with this name.");
+  SHELF_NAME_TAKEN(HttpStatus.CONFLICT, "You already have a shelf with this name."),
+
+  /** The shelf id does not exist, or belongs to another user. */
+  SHELF_NOT_FOUND(HttpStatus.NOT_FOUND, "Shelf not found.");
 
   private final HttpStatus status;
   private final String message;

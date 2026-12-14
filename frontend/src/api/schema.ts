@@ -196,6 +196,9 @@ export interface components {
             email: string;
             password: string;
         };
+        RenameShelveRequest: {
+            name: string;
+        };
         ShelveResponse: {
             id?: string;
             name?: string;
@@ -428,23 +431,37 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: string;
-                };
+                "application/json": components["schemas"]["RenameShelveRequest"];
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description The name is empty or longer than 100 characters. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The shelf does not exist, or belongs to another user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The user already has another shelf with this name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

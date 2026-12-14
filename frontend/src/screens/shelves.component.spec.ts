@@ -211,6 +211,113 @@ describe("my shelves screen", () => {
     expect(component.createError()).toBe("That name is 101 characters. Shelf names stop at 100.");
   });
 
+  it("[AC-017] renames a shelf to a unique, valid name and updates it", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok([
+        { id: "shf_1", name: "To Read", bookCount: 0 },
+        { id: "shf_2", name: "Finished", bookCount: 0 },
+      ]),
+    );
+    vi.spyOn(api, "PATCH").mockResolvedValue(ok({ id: "shf_1", name: "Favourites" }));
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const shelf = component.shelves()[0];
+
+    component.startRename(shelf);
+    component.renameName.set("Favourites");
+    await component.saveRename(shelf);
+    await fixture.whenStable();
+
+    expect(api.PATCH).toHaveBeenCalledWith("/api/shelves/{shelfId}", {
+      params: { path: { shelfId: "shf_1" } },
+      body: { name: "Favourites" },
+    });
+    expect(component.shelves().find((s: { id: string }) => s.id === "shf_1").name).toBe(
+      "Favourites",
+    );
+    expect(component.renamingId()).toBeNull();
+    expect(component.renameError()).toBe("");
+    expect(component.notice()).toBe('"To Read" is now called "Favourites".');
+  });
+
+  it("[AC-018] does not rename a shelf to a name already used by another shelf and reports it is taken", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok([
+        { id: "shf_1", name: "To Read", bookCount: 0 },
+        { id: "shf_2", name: "Favourites", bookCount: 0 },
+      ]),
+    );
+    const patch = vi.spyOn(api, "PATCH");
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const shelf = component.shelves()[0];
+
+    component.startRename(shelf);
+    component.renameName.set("Favourites");
+    await component.saveRename(shelf);
+    await fixture.whenStable();
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(component.shelves().find((s: { id: string }) => s.id === "shf_1").name).toBe("To Read");
+    expect(component.renameError()).toBe('"Favourites" is taken by another of your shelves.');
+  });
+
+  it("[AC-018] reports the name is taken when the server rejects it as a duplicate", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([{ id: "shf_1", name: "To Read", bookCount: 0 }]));
+    vi.spyOn(api, "PATCH").mockResolvedValue(fail(409, "SHELF_NAME_TAKEN", "Name is taken"));
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const shelf = component.shelves()[0];
+
+    component.startRename(shelf);
+    component.renameName.set("Favourites");
+    await component.saveRename(shelf);
+    await fixture.whenStable();
+
+    expect(component.shelves().find((s: { id: string }) => s.id === "shf_1").name).toBe("To Read");
+    expect(component.renameError()).toBe('"Favourites" is taken by another of your shelves.');
+  });
+
+  it("[AC-019] does not rename a shelf to an empty name and reports it is invalid", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([{ id: "shf_1", name: "To Read", bookCount: 0 }]));
+    const patch = vi.spyOn(api, "PATCH");
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const shelf = component.shelves()[0];
+
+    component.startRename(shelf);
+    component.renameName.set("   ");
+    await component.saveRename(shelf);
+    await fixture.whenStable();
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(component.shelves().find((s: { id: string }) => s.id === "shf_1").name).toBe("To Read");
+    expect(component.renameError()).toBe("A shelf needs a name. Type one or cancel.");
+  });
+
+  it("[AC-019] does not rename a shelf to a name longer than 100 characters and reports it is invalid", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([{ id: "shf_1", name: "To Read", bookCount: 0 }]));
+    const patch = vi.spyOn(api, "PATCH");
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const shelf = component.shelves()[0];
+    const tooLong = "a".repeat(101);
+
+    component.startRename(shelf);
+    component.renameName.set(tooLong);
+    await component.saveRename(shelf);
+    await fixture.whenStable();
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(component.shelves().find((s: { id: string }) => s.id === "shf_1").name).toBe("To Read");
+    expect(component.renameError()).toBe("That name is 101 characters. Shelf names stop at 100.");
+  });
+
   it("[AC-006] ends the local session and returns to sign-in even if the sign-out call fails", async () => {
     setSessionToken(crypto.randomUUID());
     vi.spyOn(api, "GET").mockResolvedValue(ok([]));
