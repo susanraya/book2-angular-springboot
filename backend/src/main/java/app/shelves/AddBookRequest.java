@@ -10,4 +10,5 @@ import jakarta.validation.constraints.Size;
  * @param author the book's author, required and non-blank
  */
 public record AddBookRequest(
-    @NotBlank @Size(max = 255) String title, @NotBlank @Size(max = 255) String author) {}
+    @NotBlank(message = "title and author are required") @Size(max = 255) String title,
+    @NotBlank(message = "title and author are required") @Size(max = 255) String author) {}
