@@ -30,4 +30,7 @@ sh mvnw spotless:apply
 ```
 
 Copy `.env.example` to `.env` to configure it; `SESSION_TIMEOUT_MINUTES` sets how long a
-sign-in session stays valid before it must be renewed.
+sign-in session may stay inactive before it must be renewed by signing in again, and a request
+made within that lifetime slides it forward. `SESSION_INACTIVITY_TIMEOUT_SECONDS`, when set above
+0, overrides it with second-level precision (used by the test suite to exercise short lifetimes).
+Signing out ends a session immediately, however much of its lifetime remained.

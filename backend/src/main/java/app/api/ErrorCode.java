@@ -21,7 +21,19 @@ public enum ErrorCode {
    * The session token on the request is missing, was revoked by sign-out, or has expired from
    * inactivity beyond its configured lifetime.
    */
-  SESSION_INVALID(HttpStatus.UNAUTHORIZED, "The session is invalid or has expired.");
+  SESSION_INVALID(HttpStatus.UNAUTHORIZED, "The session is invalid or has expired."),
+
+  /** Shelf creation (or rename) was submitted with a name the user already has a shelf with. */
+  SHELF_NAME_TAKEN(HttpStatus.CONFLICT, "You already have a shelf with this name."),
+
+  /** The shelf id does not exist, or belongs to another user. */
+  SHELF_NOT_FOUND(HttpStatus.NOT_FOUND, "Shelf not found."),
+
+  /** The shelf already holds MAX_BOOKS_PER_SHELF books; another book cannot be added to it. */
+  SHELF_FULL(HttpStatus.CONFLICT, "This shelf is full."),
+
+  /** The book id does not exist, or belongs to another user's shelf. */
+  BOOK_NOT_FOUND(HttpStatus.NOT_FOUND, "Book not found.");
 
   private final HttpStatus status;
   private final String message;

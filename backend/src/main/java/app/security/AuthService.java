@@ -25,15 +25,26 @@ public class AuthService {
   private final UserRepository userRepository;
   private final SessionRepository sessionRepository;
   private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-  private final long sessionTimeoutMinutes;
+  private final long sessionLifetimeSeconds;
 
+  /**
+   * @param sessionTimeoutMinutes the session's inactivity lifetime, in minutes; the long-standing
+   *     setting, too coarse-grained for the test suite's short-lived sessions
+   * @param sessionInactivityTimeoutSeconds the same lifetime in seconds; when positive it takes
+   *     precedence over {@code sessionTimeoutMinutes} so the lifetime can be configured below a
+   *     minute (AC-009)
+   */
   public AuthService(
       UserRepository userRepository,
       SessionRepository sessionRepository,
-      @Value("${SESSION_TIMEOUT_MINUTES:60}") long sessionTimeoutMinutes) {
+      @Value("${SESSION_TIMEOUT_MINUTES:60}") long sessionTimeoutMinutes,
+      @Value("${SESSION_INACTIVITY_TIMEOUT_SECONDS:0}") long sessionInactivityTimeoutSeconds) {
     this.userRepository = userRepository;
     this.sessionRepository = sessionRepository;
-    this.sessionTimeoutMinutes = sessionTimeoutMinutes;
+    this.sessionLifetimeSeconds =
+        sessionInactivityTimeoutSeconds > 0
+            ? sessionInactivityTimeoutSeconds
+            : sessionTimeoutMinutes * 60;
   }
 
   /**
@@ -58,7 +69,7 @@ public class AuthService {
     session.setUser(user);
     session.setCreatedAt(now);
     session.setLastActiveAt(now);
-    session.setExpiresAt(now.plusMinutes(sessionTimeoutMinutes));
+    session.setExpiresAt(now.plusSeconds(sessionLifetimeSeconds));
     session.setRevoked(false);
     session = sessionRepository.save(session);
 

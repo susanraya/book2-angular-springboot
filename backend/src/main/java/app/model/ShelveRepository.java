@@ -15,4 +15,9 @@ public interface ShelveRepository extends JpaRepository<Shelve, Long> {
 
   /** Whether this owner already has a shelf with this name (case-insensitive). */
   boolean existsByOwnerAndNameIgnoreCase(User owner, String name);
+
+  /**
+   * Whether this owner already has another shelf (not this id) with this name (case-insensitive).
+   */
+  boolean existsByOwnerAndNameIgnoreCaseAndIdNot(User owner, String name, Long id);
 }

@@ -8,15 +8,16 @@ import app.model.Shelve;
 import app.model.ShelveRepository;
 import app.model.User;
 import app.security.SignOutResponse;
+import app.shelves.DeleteShelveResponse;
+import app.shelves.RenameShelveRequest;
+import app.shelves.ShelveResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,9 +42,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class ApiController {
 
   private static final String BEARER_PREFIX = "Bearer ";
-
-  /** Default cap on how many books a single shelf may hold (ARCH-PATH-add-book-limit). */
-  private static final int MAX_BOOKS_PER_SHELF = 50;
 
   private final SessionRepository sessionRepository;
   private final ShelveRepository shelveRepository;
@@ -135,45 +133,6 @@ public class ApiController {
     return new MeResponse(user.getId(), user.getEmail());
   }
 
-  /** List the signed-in user's shelves. */
-  @Operation(operationId = "get_api_shelves", summary = "List the signed-in user's shelves.")
-  @GetMapping("/api/shelves")
-  public List<Map<String, Object>> getApiShelves() {
-    User owner = currentUser();
-    List<Shelve> shelves = shelveRepository.findByOwnerOrderByCreatedAtDesc(owner);
-    List<Map<String, Object>> response = new ArrayList<>();
-    for (Shelve shelf : shelves) {
-      response.add(shelfResponse(shelf, bookRepository.countByShelf(shelf)));
-    }
-    return response;
-  }
-
-  /**
-   * Create a shelf with a name up to 100 characters. Rejects empty/too-long names and duplicate
-   * names for this user.
-   */
-  @Operation(
-      operationId = "post_api_shelves",
-      summary =
-          "Create a shelf with a name up to 100 characters. Rejects empty/too-long names and duplicate names for this user.")
-  @PostMapping("/api/shelves")
-  public Map<String, Object> postApiShelves(
-      @RequestBody(required = false) Map<String, String> body) {
-    User owner = currentUser();
-    String name = body == null ? null : body.get("name");
-    validateShelfName(name);
-    if (shelveRepository.existsByOwnerAndNameIgnoreCase(owner, name)) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT, "A shelf with this name already exists.");
-    }
-    Shelve shelf = new Shelve();
-    shelf.setOwner(owner);
-    shelf.setName(name);
-    shelf.setCreatedAt(LocalDateTime.now());
-    shelf = shelveRepository.save(shelf);
-    return shelfResponse(shelf, 0);
-  }
-
   /**
    * Rename one of the user's shelves under the same uniqueness and length rules. Other users'
    * shelves report not found.
@@ -182,22 +141,34 @@ public class ApiController {
       operationId = "patch_api_shelves_by_shelfid",
       summary =
           "Rename one of the user's shelves under the same uniqueness and length rules. Other users' shelves report not found.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "The name is empty or longer than 100 characters.",
+      content = @Content(schema = @Schema(implementation = ApiError.class)))
+  @ApiResponse(
+      responseCode = "404",
+      description = "The shelf does not exist, or belongs to another user.",
+      content = @Content(schema = @Schema(implementation = ApiError.class)))
+  @ApiResponse(
+      responseCode = "409",
+      description = "The user already has another shelf with this name.",
+      content = @Content(schema = @Schema(implementation = ApiError.class)))
   @PatchMapping("/api/shelves/{shelfId}")
-  public Map<String, Object> patchApiShelvesByShelfid(
-      @PathVariable("shelfId") String shelfId,
-      @RequestBody(required = false) Map<String, String> body) {
+  public ShelveResponse patchApiShelvesByShelfid(
+      @PathVariable("shelfId") String shelfId, @Valid @RequestBody RenameShelveRequest body) {
     User owner = currentUser();
     Shelve shelf = findOwnedShelf(shelfId, owner);
-    String name = body == null ? null : body.get("name");
-    validateShelfName(name);
-    if (!name.equalsIgnoreCase(shelf.getName())
-        && shelveRepository.existsByOwnerAndNameIgnoreCase(owner, name)) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT, "A shelf with this name already exists.");
+    String name = body.name();
+    if (name == null || name.isBlank() || name.length() > 100) {
+      throw ErrorCode.VALIDATION_ERROR.toException();
+    }
+    if (shelveRepository.existsByOwnerAndNameIgnoreCaseAndIdNot(owner, name, shelf.getId())) {
+      throw ErrorCode.SHELF_NAME_TAKEN.toException();
     }
     shelf.setName(name);
     shelf = shelveRepository.save(shelf);
-    return shelfResponse(shelf, bookRepository.countByShelf(shelf));
+    return new ShelveResponse(
+        String.valueOf(shelf.getId()), shelf.getName(), bookRepository.countByShelf(shelf));
   }
 
   /**
@@ -208,78 +179,17 @@ public class ApiController {
       operationId = "delete_api_shelves_by_shelfid",
       summary =
           "Delete one of the user's shelves, cascading to its books. Other users' shelves report not found.")
+  @ApiResponse(
+      responseCode = "404",
+      description = "The shelf does not exist, or belongs to another user.",
+      content = @Content(schema = @Schema(implementation = ApiError.class)))
   @DeleteMapping("/api/shelves/{shelfId}")
-  public Map<String, String> deleteApiShelvesByShelfid(@PathVariable("shelfId") String shelfId) {
+  public DeleteShelveResponse deleteApiShelvesByShelfid(@PathVariable("shelfId") String shelfId) {
     User owner = currentUser();
     Shelve shelf = findOwnedShelf(shelfId, owner);
-    bookRepository.deleteAll(bookRepository.findByShelfOrderByCreatedAtDesc(shelf));
+    bookRepository.deleteByShelf(shelf);
     shelveRepository.delete(shelf);
-    return Map.of();
-  }
-
-  /**
-   * List books on one of the user's shelves, newest-first, with title, author and read status.
-   * Empty shelf returns an empty list.
-   */
-  @Operation(
-      operationId = "get_api_shelves_by_shelfid_books",
-      summary =
-          "List books on one of the user's shelves, newest-first, with title, author and read status. Empty shelf returns an empty list.")
-  @GetMapping("/api/shelves/{shelfId}/books")
-  public List<Map<String, Object>> getApiShelvesByShelfidBooks(
-      @PathVariable("shelfId") String shelfId) {
-    User owner = currentUser();
-    Shelve shelf = findOwnedShelf(shelfId, owner);
-    List<Map<String, Object>> response = new ArrayList<>();
-    for (Book book : bookRepository.findByShelfOrderByCreatedAtDesc(shelf)) {
-      response.add(bookResponse(book));
-    }
-    return response;
-  }
-
-  /**
-   * Add a book with required title and author to one of the user's shelves; starts as not-read.
-   * Rejects missing fields and a full shelf.
-   */
-  @Operation(
-      operationId = "post_api_shelves_by_shelfid_books",
-      summary =
-          "Add a book with required title and author to one of the user's shelves; starts as not-read. Rejects missing fields and a full shelf.")
-  @PostMapping("/api/shelves/{shelfId}/books")
-  public Map<String, Object> postApiShelvesByShelfidBooks(
-      @PathVariable("shelfId") String shelfId,
-      @RequestBody(required = false) Map<String, String> body) {
-    User owner = currentUser();
-    Shelve shelf = findOwnedShelf(shelfId, owner);
-    String title = body == null ? null : body.get("title");
-    String author = body == null ? null : body.get("author");
-    if (title == null || title.isBlank() || author == null || author.isBlank()) {
-      throw ErrorCode.VALIDATION_ERROR.toException();
-    }
-    if (bookRepository.countByShelf(shelf) >= MAX_BOOKS_PER_SHELF) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "This shelf is full.");
-    }
-    Book book = new Book();
-    book.setShelf(shelf);
-    book.setTitle(title);
-    book.setAuthor(author);
-    book.setRead(false);
-    book.setCreatedAt(LocalDateTime.now());
-    book = bookRepository.save(book);
-    return bookResponse(book);
-  }
-
-  /** Toggle a book between read and not-read. Other users' books report not found. */
-  @Operation(
-      operationId = "patch_api_books_by_bookid_read",
-      summary = "Toggle a book between read and not-read. Other users' books report not found.")
-  @PatchMapping("/api/books/{bookId}/read")
-  public Map<String, Object> patchApiBooksByBookidRead(@PathVariable("bookId") String bookId) {
-    User owner = currentUser();
-    Book book = findOwnedBook(bookId, owner);
-    book.setRead(!Boolean.TRUE.equals(book.getRead()));
-    book = bookRepository.save(book);
-    return bookResponse(book);
+    return new DeleteShelveResponse(shelfId);
   }
 
   /** Delete one of the user's books. Other users' books report not found. */
@@ -314,28 +224,5 @@ public class ApiController {
     } catch (NumberFormatException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Not found.");
     }
-  }
-
-  private static void validateShelfName(String name) {
-    if (name == null || name.isBlank() || name.length() > 100) {
-      throw ErrorCode.VALIDATION_ERROR.toException();
-    }
-  }
-
-  private static Map<String, Object> shelfResponse(Shelve shelf, long bookCount) {
-    Map<String, Object> response = new LinkedHashMap<>();
-    response.put("id", String.valueOf(shelf.getId()));
-    response.put("name", shelf.getName());
-    response.put("bookCount", bookCount);
-    return response;
-  }
-
-  private static Map<String, Object> bookResponse(Book book) {
-    Map<String, Object> response = new LinkedHashMap<>();
-    response.put("id", String.valueOf(book.getId()));
-    response.put("title", book.getTitle());
-    response.put("author", book.getAuthor());
-    response.put("read", book.getRead());
-    return response;
   }
 }
