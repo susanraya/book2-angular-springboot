@@ -127,4 +127,32 @@ class BookServiceTest {
         .isInstanceOf(ApiException.class)
         .matches(ex -> ((ApiException) ex).getCode() == ErrorCode.BOOK_NOT_FOUND);
   }
+
+  @Test
+  void testAc029DeletesAnOwnedBook() {
+    Book dune = book(401L, "Dune", "Frank Herbert", false);
+    when(bookRepository.findByIdAndOwner(401L, owner)).thenReturn(Optional.of(dune));
+
+    DeleteBookResponse response = bookService.deleteBook(owner, "401");
+
+    assertThat(response).isEqualTo(new DeleteBookResponse("401"));
+    Mockito.verify(bookRepository).delete(dune);
+  }
+
+  @Test
+  void testAc029RejectsABookOwnedByAnotherUserAsNotFound() {
+    when(bookRepository.findByIdAndOwner(410L, owner)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> bookService.deleteBook(owner, "410"))
+        .isInstanceOf(ApiException.class)
+        .matches(ex -> ((ApiException) ex).getCode() == ErrorCode.BOOK_NOT_FOUND);
+    Mockito.verify(bookRepository, Mockito.never()).delete(Mockito.any());
+  }
+
+  @Test
+  void testAc029RejectsANonNumericBookIdAsNotFound() {
+    assertThatThrownBy(() -> bookService.deleteBook(owner, "not-a-number"))
+        .isInstanceOf(ApiException.class)
+        .matches(ex -> ((ApiException) ex).getCode() == ErrorCode.BOOK_NOT_FOUND);
+  }
 }

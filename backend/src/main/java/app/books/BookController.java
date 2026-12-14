@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,5 +54,19 @@ public class BookController {
   public BookResponse patchApiBooksByBookidRead(@PathVariable("bookId") String bookId) {
     User owner = bookService.currentUser();
     return bookService.toggleRead(owner, bookId);
+  }
+
+  /** Delete one of the user's books. Other users' books report not found. */
+  @Operation(
+      operationId = "delete_api_books_by_bookid",
+      summary = "Delete one of the user's books. Other users' books report not found.")
+  @ApiResponse(
+      responseCode = "404",
+      description = "The book does not exist, or belongs to another user.",
+      content = @Content(schema = @Schema(implementation = ApiError.class)))
+  @DeleteMapping("/api/books/{bookId}")
+  public DeleteBookResponse deleteApiBooksByBookid(@PathVariable("bookId") String bookId) {
+    User owner = bookService.currentUser();
+    return bookService.deleteBook(owner, bookId);
   }
 }
