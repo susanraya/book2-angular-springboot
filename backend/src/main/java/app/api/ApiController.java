@@ -3,6 +3,7 @@ package app.api;
 import app.Stubs;
 import app.model.Session;
 import app.model.SessionRepository;
+import app.model.User;
 import app.security.SignOutResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -83,9 +84,16 @@ public class ApiController {
   @Operation(
       operationId = "get_api_me",
       summary = "Return the signed-in user; used by the SPA to confirm the session is still valid.")
+  @ApiResponse(
+      responseCode = "401",
+      description = "The session token is missing, was revoked, or has expired from inactivity.",
+      content = @Content(schema = @Schema(implementation = ApiError.class)))
   @GetMapping("/api/me")
-  public Map<String, String> getApiMe() {
-    return Stubs.notImplemented("GET /api/me");
+  public MeResponse getApiMe(HttpServletRequest request) {
+    Session session =
+        currentLiveSession(request).orElseThrow(ErrorCode.SESSION_INVALID::toException);
+    User user = session.getUser();
+    return new MeResponse(user.getId(), user.getEmail());
   }
 
   /** List the signed-in user's shelves. */
