@@ -4,14 +4,33 @@ import { Router, provideRouter } from "@angular/router";
 import { api } from "@/api/client";
 import { getSessionToken, setSessionToken } from "@/lib/api";
 
-import Screen from "./shelves.component";
+import Screen, { SELECTED_SHELF_KEY } from "./shelves.component";
+
+function ok(data: unknown) {
+  return { data, error: undefined, response: new Response(null, { status: 200 }) } as never;
+}
+
+function fail(status: number, code: string, message: string) {
+  return {
+    data: undefined,
+    error: { code, message },
+    response: new Response(null, { status }),
+  } as never;
+}
 
 async function setup() {
   TestBed.configureTestingModule({
     imports: [Screen],
-    providers: [provideRouter([{ path: "sign-in", component: class SignInStub {} }])],
+    providers: [
+      provideRouter([
+        { path: "sign-in", component: class SignInStub {} },
+        { path: "shelf-detail", component: class ShelfDetailStub {} },
+      ]),
+    ],
   });
   const fixture = TestBed.createComponent(Screen);
+  fixture.detectChanges();
+  await (fixture.componentInstance as InstanceType<typeof Screen>).ready;
   fixture.detectChanges();
   await fixture.whenStable();
   return fixture;
@@ -20,11 +39,75 @@ async function setup() {
 describe("my shelves screen", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    window.sessionStorage.clear();
     window.localStorage.clear();
+  });
+
+  it("[AC-011] loads and shows only the signed-in user's own shelves", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok([
+        { id: "shf_1", name: "To Read", bookCount: 2 },
+        { id: "shf_2", name: "Finished", bookCount: 0 },
+      ]),
+    );
+
+    const fixture = await setup();
+
+    expect(api.GET).toHaveBeenCalledWith("/api/shelves");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("To Read");
+    expect(text).toContain("Finished");
+    expect(text).toContain("2 shelves");
+  });
+
+  it("[AC-013] renaming a shelf that is reported not found removes it and shows a generic message", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([{ id: "shf_1", name: "To Read", bookCount: 0 }]));
+    vi.spyOn(api, "PATCH").mockResolvedValue(fail(404, "NOT_FOUND", "Not found"));
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const shelf = component.shelves()[0];
+
+    component.startRename(shelf);
+    component.renameName.set("New name");
+    await component.saveRename(shelf);
+    await fixture.whenStable();
+
+    expect(component.shelves().some((s: { id: string }) => s.id === "shf_1")).toBe(false);
+    expect(component.notice()).toBe("That shelf could not be found. It may already be gone.");
+  });
+
+  it("[AC-013] deleting a shelf that is reported not found removes it and shows a generic message", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([{ id: "shf_1", name: "To Read", bookCount: 0 }]));
+    vi.spyOn(api, "DELETE").mockResolvedValue(fail(404, "NOT_FOUND", "Not found"));
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const shelf = component.shelves()[0];
+
+    await component.deleteShelf(shelf);
+    await fixture.whenStable();
+
+    expect(component.shelves().length).toBe(0);
+    expect(component.notice()).toBe("That shelf could not be found. It may already be gone.");
+  });
+
+  it("[AC-011] opening a shelf stores its id so the Shelf screen can only load that one", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([{ id: "shf_1", name: "To Read", bookCount: 0 }]));
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    component.openShelf(component.shelves()[0]);
+    await fixture.whenStable();
+
+    const stored = window.sessionStorage.getItem(SELECTED_SHELF_KEY);
+    expect(stored && JSON.parse(stored)).toEqual({ id: "shf_1", name: "To Read" });
+    expect(TestBed.inject(Router).url).toBe("/shelf-detail");
   });
 
   it("[AC-006] signs out, ends the session and returns to the sign-in page", async () => {
     setSessionToken(crypto.randomUUID());
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
     vi.spyOn(api, "POST").mockResolvedValue({
       data: {},
       error: undefined,
@@ -45,6 +128,7 @@ describe("my shelves screen", () => {
 
   it("[AC-006] ends the local session and returns to sign-in even if the sign-out call fails", async () => {
     setSessionToken(crypto.randomUUID());
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
     vi.spyOn(api, "POST").mockResolvedValue({
       data: undefined,
       error: { code: "UNAUTHORIZED", message: "The session is no longer valid." },

@@ -3,8 +3,14 @@
 import { Component, signal, computed } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
+import { api } from "@/api/client";
 import { ScreenBase } from "@/lib/screen-base";
 import { UI_KIT } from "@/lib/ui";
+
+// Matches the key shelves.component.ts writes when a shelf is opened: the id of the
+// shelf to show, and its name so the header has something to show while its books load.
+const SELECTED_SHELF_KEY = "b2:selected-shelf";
+
 const template = `
 <style>
   .b2 :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
@@ -32,11 +38,28 @@ const template = `
       All shelves
     </button>
 
+    @if (notFound()) {
+      <section class="mt-[21px] rounded-[50px] border px-[35px] py-[35px]"
+               [style.background-color]="'rgba(255,255,255,0.78)'"
+               [style.border-color]="tint(12)"
+               [style.box-shadow]="glass">
+        <ui-empty title="This shelf could not be found"
+                  description="It does not exist, or it is not yours to see.">
+          <button type="button" uiButton (click)="navigate('shelves')"
+                  class="inline-flex h-[44px] items-center gap-[7px] rounded-[99px] px-[21px] text-[15px] font-semibold"
+                  [style.background-color]="brand.primaryColor"
+                  [style.color]="'rgba(255,255,255,0.96)'">
+            Back to my shelves
+          </button>
+        </ui-empty>
+      </section>
+    } @else {
+
     <header class="mt-[12px] flex flex-wrap items-end justify-between gap-[12px]">
       <div>
         <h1 class="text-[32px] font-semibold leading-tight tracking-tight">{{ shelf().name }}</h1>
         <p class="mt-[7px] text-[15px]" [style.color]="brand.neutralColor">
-          Your shelf since 2 November 2026. {{ synced() }}.
+          {{ synced() }}.
         </p>
       </div>
       <button type="button" uiButton variant="secondary" (click)="refresh()" [disabled]="loading()"
@@ -301,6 +324,7 @@ const template = `
     <p class="mt-[16px] text-[15px]" [style.color]="brand.neutralColor">
       book2 angular springboot. Shelves and books are visible only to the account that owns them, so {{ userEmail }} sees this shelf and no one else does.
     </p>
+    }
   </div>
 </div>
 `;
@@ -321,69 +345,17 @@ export default class Screen extends ScreenBase {
     { value: "read", label: "Read" },
   ];
 
-  shelf = signal({ id: "shl_3", name: "Winter reading" });
-  synced = signal("Updated 2 minutes ago");
-  loading = signal(false);
+  // The shelf this screen opens is the one shelves.component.ts stored just before
+  // navigating here. No other shelf id ever reaches this screen's requests, and a shelf
+  // the signed-in user does not own is never shown: the server reports it not found
+  // (AC-011, AC-012) and this screen then shows a generic not-found state that reveals
+  // nothing of its contents or existence.
+  notFound = signal(false);
+  shelf = signal({ id: null, name: "" });
+  synced = signal("Loading");
+  loading = signal(true);
 
-  books = signal([
-    {
-      id: "bk_2041",
-      title: "The Covenant of Water",
-      author: "Abraham Verghese",
-      read: false,
-      added: "Added 12 December",
-    },
-    {
-      id: "bk_2039",
-      title: "Tomorrow, and Tomorrow, and Tomorrow",
-      author: "Gabrielle Zevin",
-      read: true,
-      added: "Added 9 December",
-    },
-    {
-      id: "bk_2036",
-      title: "Piranesi",
-      author: "Susanna Clarke",
-      read: true,
-      added: "Added 6 December",
-    },
-    {
-      id: "bk_2031",
-      title: "Chip War",
-      author: "Chris Miller",
-      read: false,
-      added: "Added 3 December",
-    },
-    {
-      id: "bk_2028",
-      title: "The Wager",
-      author: "David Grann",
-      read: true,
-      added: "Added 29 November",
-    },
-    {
-      id: "bk_2024",
-      title: "Klara and the Sun",
-      author: "Kazuo Ishiguro",
-      read: false,
-      added: "Added 24 November",
-    },
-    {
-      id: "bk_2019",
-      title: "Hamnet",
-      author: "Maggie O'Farrell",
-      read: true,
-      added: "Added 18 November",
-    },
-    {
-      id: "bk_2011",
-      title: "A Fine Balance",
-      author: "Rohinton Mistry",
-      read: false,
-      added: "Added 11 November",
-      stale: true,
-    },
-  ]);
+  books = signal([]);
 
   title = signal("");
   author = signal("");
@@ -418,6 +390,69 @@ export default class Screen extends ScreenBase {
     return out;
   });
 
+  // Exposed so tests can await the initial load the constructor kicks off, since it is
+  // not triggered by a DOM event or a template effect that the zoneless scheduler
+  // already tracks.
+  ready = Promise.resolve();
+
+  constructor() {
+    super();
+    const selected = this.readSelection();
+    if (!selected || !selected.id) {
+      this.notFound.set(true);
+      this.loading.set(false);
+      return;
+    }
+    this.shelf.set({ id: selected.id, name: selected.name || "" });
+    this.ready = this.load();
+  }
+
+  readSelection() {
+    try {
+      const raw = window.sessionStorage.getItem(SELECTED_SHELF_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  formatDate(value) {
+    if (!value) return "just now";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "just now";
+    return date.toLocaleDateString("en-US", { day: "numeric", month: "long" });
+  }
+
+  async load() {
+    this.loading.set(true);
+    const { data, error, response } = await api.GET("/api/shelves/{shelfId}/books", {
+      params: { path: { shelfId: this.shelf().id } },
+    });
+    this.loading.set(false);
+    if (error) {
+      if (response && response.status === 404) {
+        this.notFound.set(true);
+      } else {
+        this.listError.set(
+          "The books on this shelf did not come back from the server. Try refresh list.",
+        );
+      }
+      return;
+    }
+    this.notFound.set(false);
+    const list = Array.isArray(data) ? data : [];
+    this.books.set(
+      list.map((b) => ({
+        id: b.id,
+        title: b.title,
+        author: b.author,
+        read: Boolean(b.read),
+        added: "Added " + this.formatDate(b.createdAt),
+      })),
+    );
+    this.synced.set("Updated just now");
+  }
+
   tint(pct) {
     return "color-mix(in srgb, " + this.brand.primaryColor + " " + pct + "%, transparent)";
   }
@@ -433,7 +468,7 @@ export default class Screen extends ScreenBase {
     if (el) el.focus();
   }
 
-  addBook() {
+  async addBook() {
     const t = this.title().trim();
     const a = this.author().trim();
     const errs = {
@@ -455,12 +490,35 @@ export default class Screen extends ScreenBase {
       );
       return;
     }
+    const { data, error, response } = await api.POST("/api/shelves/{shelfId}/books", {
+      params: { path: { shelfId: this.shelf().id } },
+      body: { title: t, author: a },
+    });
+    if (error) {
+      if (response && response.status === 404) {
+        this.notFound.set(true);
+        return;
+      }
+      if (response && response.status === 409) {
+        this.formError.set(
+          this.shelf().name +
+            " is full at " +
+            this.MAX +
+            " books. Delete a book to free a slot, then add this one again.",
+        );
+      } else {
+        this.formError.set(
+          (error && error.message) || "Both the title and the author are required.",
+        );
+      }
+      return;
+    }
     this.formError.set("");
     this.books.update((list) => [
       {
-        id: "bk_" + (2100 + list.length),
-        title: t,
-        author: a,
+        id: (data && data.id) || "bk_" + Date.now(),
+        title: (data && data.title) || t,
+        author: (data && data.author) || a,
         read: false,
         added: "Added just now",
         isNew: true,
@@ -474,7 +532,22 @@ export default class Screen extends ScreenBase {
     this.focusTitle();
   }
 
-  toggleRead(book) {
+  async toggleRead(book) {
+    const { error, response } = await api.PATCH("/api/books/{bookId}/read", {
+      params: { path: { bookId: book.id } },
+      body: { read: !book.read },
+    });
+    if (error) {
+      if (response && response.status === 404) {
+        // Not found: nothing more is revealed about why (AC-012, AC-013).
+        this.books.update((list) => list.filter((b) => b.id !== book.id));
+        this.listError.set(book.title + " is no longer on this shelf, so it could not be updated.");
+        this.toast.set("");
+        return;
+      }
+      this.listError.set(book.title + " could not be updated. Try again.");
+      return;
+    }
     this.books.update((list) =>
       list.map((b) => (b.id === book.id ? { ...b, read: !b.read, isNew: false } : b)),
     );
@@ -489,10 +562,19 @@ export default class Screen extends ScreenBase {
     this.confirmId.set(null);
   }
 
-  confirmDelete(book) {
-    this.books.update((list) => list.filter((b) => b.id !== book.id));
+  async confirmDelete(book) {
+    const { error, response } = await api.DELETE("/api/books/{bookId}", {
+      params: { path: { bookId: book.id } },
+    });
     this.confirmId.set(null);
-    if (book.stale) {
+    if (error && !(response && response.status === 404)) {
+      this.listError.set(book.title + " could not be deleted. Try again.");
+      return;
+    }
+    this.books.update((list) => list.filter((b) => b.id !== book.id));
+    if (error && response && response.status === 404) {
+      // Not found covers both "already deleted" and "not actually yours": either way,
+      // nothing about the book is revealed (AC-012, AC-013).
       this.listError.set(
         book.title +
           " was already deleted in another session, so there was nothing left to remove. The shelf above is up to date.",
@@ -509,13 +591,9 @@ export default class Screen extends ScreenBase {
     this.filter.set("all");
   }
 
-  refresh() {
+  async refresh() {
     if (this.loading()) return;
-    this.loading.set(true);
     this.confirmId.set(null);
-    setTimeout(() => {
-      this.loading.set(false);
-      this.synced.set("Updated just now");
-    }, 700);
+    await this.load();
   }
 }

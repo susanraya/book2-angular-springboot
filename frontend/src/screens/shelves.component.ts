@@ -1,5 +1,4 @@
 // @ts-nocheck -- generated from the approved design under its plain-JavaScript contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { Component, signal, computed } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
@@ -7,6 +6,13 @@ import { api } from "@/api/client";
 import { clearSessionToken } from "@/lib/api";
 import { ScreenBase } from "@/lib/screen-base";
 import { UI_KIT } from "@/lib/ui";
+
+// The key shelves.component.ts writes the chosen shelf's id (and name, for the header
+// while its books load) under, so the Shelf screen knows which shelf to open. A shelf
+// this user does not own never appears here in the first place: GET /api/shelves only
+// ever returns the signed-in user's own shelves.
+export const SELECTED_SHELF_KEY = "b2:selected-shelf";
+
 const template = `
 <div class="b2-wrap min-h-screen w-full"
      [style.background-color]="brand.backgroundColor"
@@ -115,7 +121,7 @@ const template = `
            [style.background]="tint(8)" [style.border]="'1px solid ' + tint(22)">
         <p class="text-[15px] leading-[1.5]">
           <ui-icon name="AlertCircle" class="mr-[7px] inline h-4 w-4 align-[-3px]" aria-hidden="true"></ui-icon>
-          The shelf list did not come back from the server. The shelves below are the ones loaded at 9:12 am.
+          The shelf list did not come back from the server. The shelves below are the ones already loaded.
         </p>
         <button uiButton variant="secondary" size="sm" class="min-h-[44px]" (click)="refresh()">Try again</button>
       </div>
@@ -160,8 +166,8 @@ const template = `
                 @for (bar of s.spines; track $index) {
                   <span class="w-[4px] rounded-[4px]"
                         [style.height.px]="bar.h"
-                        [style.background]="bar.read ? brand.primaryColor : 'transparent'"
-                        [style.border]="'1px solid ' + tint(bar.read ? 100 : 30)"></span>
+                        [style.background]="tint(60)"
+                        [style.border]="'1px solid ' + tint(30)"></span>
                 }
                 @if (s.books === 0) {
                   <span class="block h-[2px] w-[28px] rounded-[4px]" [style.background]="tint(20)"></span>
@@ -190,9 +196,9 @@ const template = `
                   <p class="mt-[7px] text-[15px] leading-[1.5]" [style.color]="brand.neutralColor"
                      [style.font-variant-numeric]="'tabular-nums'">
                     @if (s.books === 0) {
-                      No books yet. Created {{ s.created }}.
+                      No books yet.
                     } @else {
-                      {{ s.books }} books, {{ s.read }} read. Created {{ s.created }}.
+                      {{ s.books }} books on this shelf.
                     }
                   </p>
                 }
@@ -262,14 +268,9 @@ export default class Screen extends ScreenBase {
   skeleton = ["a", "b", "c"];
   shadow = "rgba(0, 0, 0, 0.05) 0px 1px 2px 0px, rgba(255, 255, 255, 0.35) 0px 1px 0px 0px inset";
 
-  shelves = signal([
-    { id: "shf_233", name: "Reread someday", books: 0, read: 0, created: "11 Dec 2026" },
-    { id: "shf_221", name: "Borrowed from Mira", books: 7, read: 3, created: "1 Dec 2026" },
-    { id: "shf_204", name: "To Read", books: 34, read: 12, created: "2 Nov 2026" },
-    { id: "shf_199", name: "Night shift reading", books: 11, read: 11, created: "18 Sep 2026" },
-    { id: "shf_187", name: "Poetry", books: 18, read: 9, created: "4 Jun 2026" },
-    { id: "shf_176", name: "Finished 2026", books: 50, read: 50, created: "7 Jan 2026" },
-  ]);
+  // The signed-in user's own shelves, and nothing else: GET /api/shelves never returns
+  // another user's shelves (AC-011).
+  shelves = signal([]);
 
   query = signal("");
   newName = signal("");
@@ -280,10 +281,9 @@ export default class Screen extends ScreenBase {
   confirmId = signal(null);
   highlightId = signal(null);
   notice = signal("");
-  loading = signal(false);
+  loading = signal(true);
   loadError = signal(false);
-  syncLabel = signal("Loaded 9:12 am");
-  attempts = 0;
+  syncLabel = signal("Loading");
 
   totalBooks = computed(() => this.shelves().reduce((sum, s) => sum + s.books, 0));
 
@@ -295,19 +295,26 @@ export default class Screen extends ScreenBase {
         id: s.id,
         name: s.name,
         books: s.books,
-        read: s.read,
-        created: s.created,
         full: s.books >= this.maxBooks,
         spines: this.spines(s),
       }));
   });
 
+  // Exposed so tests can await the initial load the constructor kicks off, since it is
+  // not triggered by a DOM event or a template effect that the zoneless scheduler
+  // already tracks.
+  ready;
+
+  constructor() {
+    super();
+    this.ready = this.load();
+  }
+
   spines(s) {
     const n = Math.min(s.books, 12);
-    const filled = s.books ? Math.round((n * s.read) / s.books) : 0;
     const out = [];
     for (let i = 0; i < n; i++) {
-      out.push({ h: this.heights[i % 12], read: i < filled });
+      out.push({ h: this.heights[i % 12] });
     }
     return out;
   }
@@ -325,25 +332,51 @@ export default class Screen extends ScreenBase {
     return this.shelves().some((s) => s.id !== skipId && s.name.toLowerCase() === lower);
   }
 
-  createShelf() {
+  async load() {
+    this.loading.set(true);
+    this.loadError.set(false);
+    const { data, error } = await api.GET("/api/shelves");
+    this.loading.set(false);
+    if (error) {
+      this.loadError.set(true);
+      return;
+    }
+    const list = Array.isArray(data) ? data : [];
+    this.shelves.set(list.map((s) => ({ id: s.id, name: s.name, books: s.bookCount ?? 0 })));
+    this.syncLabel.set("Loaded just now");
+  }
+
+  async createShelf() {
     const name = this.newName().trim();
     if (!name) {
-      this.createError("Type a name before creating the shelf.");
+      this.createError.set("Type a name before creating the shelf.");
       return;
     }
     if (name.length > 100) {
-      this.createError("That name is " + name.length + " characters. Shelf names stop at 100.");
+      this.createError.set("That name is " + name.length + " characters. Shelf names stop at 100.");
       return;
     }
     if (this.nameTaken(name, null)) {
-      this.createError('You already have a shelf called "' + name + '". Pick another name.');
+      this.createError.set('You already have a shelf called "' + name + '". Pick another name.');
       return;
     }
-    const id = "shf_" + (240 + this.shelves().length);
-    this.shelves.update((list) =>
-      [{ id: id, name: name, books: 0, read: 0, created: "14 Dec 2026" }].concat(list),
-    );
-    this.createError("");
+    const { data, error, response } = await api.POST("/api/shelves", { body: { name } });
+    if (error) {
+      if (response && response.status === 409) {
+        this.createError.set('You already have a shelf called "' + name + '". Pick another name.');
+      } else {
+        this.createError.set(
+          (error && error.message) || "That name is not allowed. Try a different one.",
+        );
+      }
+      return;
+    }
+    const id = (data && data.id) || "shf_" + Date.now();
+    this.shelves.update((list) => [
+      { id: id, name: (data && data.name) || name, books: 0 },
+      ...list,
+    ]);
+    this.createError.set("");
     this.newName.set("");
     this.query.set("");
     this.highlightId.set(id);
@@ -352,7 +385,7 @@ export default class Screen extends ScreenBase {
 
   suggestName() {
     this.newName.set("To Read");
-    this.createError("");
+    this.createError.set("");
     this.notice.set("Name filled in. Press Create shelf when you are ready.");
   }
 
@@ -372,10 +405,9 @@ export default class Screen extends ScreenBase {
     this.renameError.set("");
   }
 
-  saveRename(s) {
+  async saveRename(s) {
     const name = this.renameName().trim();
     if (!name) {
-      this.renameError("");
       this.renameError.set("A shelf needs a name. Type one or cancel.");
       return;
     }
@@ -385,6 +417,29 @@ export default class Screen extends ScreenBase {
     }
     if (this.nameTaken(name, s.id)) {
       this.renameError.set('"' + name + '" is taken by another of your shelves.');
+      return;
+    }
+    const { error, response } = await api.PATCH("/api/shelves/{shelfId}", {
+      params: { path: { shelfId: s.id } },
+      body: { name },
+    });
+    if (error) {
+      if (response && response.status === 404) {
+        // Not found covers both "already deleted" and "not actually yours": either way,
+        // nothing about the shelf is revealed (AC-012, AC-013).
+        this.renamingId.set(null);
+        this.renameError.set("");
+        this.shelves.update((list) => list.filter((item) => item.id !== s.id));
+        this.notice.set("That shelf could not be found. It may already be gone.");
+        return;
+      }
+      if (response && response.status === 409) {
+        this.renameError.set('"' + name + '" is taken by another of your shelves.');
+      } else {
+        this.renameError.set(
+          (error && error.message) || "That name is not allowed. Try a different one.",
+        );
+      }
       return;
     }
     const old = s.name;
@@ -406,9 +461,22 @@ export default class Screen extends ScreenBase {
     this.confirmId.set(null);
   }
 
-  deleteShelf(s) {
-    this.shelves.update((list) => list.filter((item) => item.id !== s.id));
+  async deleteShelf(s) {
+    const { error, response } = await api.DELETE("/api/shelves/{shelfId}", {
+      params: { path: { shelfId: s.id } },
+    });
     this.confirmId.set(null);
+    if (error && !(response && response.status === 404)) {
+      this.notice.set('"' + s.name + '" could not be deleted. Try again.');
+      return;
+    }
+    this.shelves.update((list) => list.filter((item) => item.id !== s.id));
+    if (error && response && response.status === 404) {
+      // Not found covers both "already deleted" and "not actually yours": either way,
+      // nothing about the shelf is revealed (AC-012, AC-013).
+      this.notice.set("That shelf could not be found. It may already be gone.");
+      return;
+    }
     this.notice.set(
       s.books > 0
         ? 'Shelf "' + s.name + '" and its ' + s.books + " books are deleted."
@@ -417,6 +485,11 @@ export default class Screen extends ScreenBase {
   }
 
   openShelf(s) {
+    try {
+      window.sessionStorage.setItem(SELECTED_SHELF_KEY, JSON.stringify({ id: s.id, name: s.name }));
+    } catch {
+      // Storage unavailable: the Shelf screen falls back to its own not-found state.
+    }
     this.navigate("shelf-detail");
   }
 
@@ -426,21 +499,11 @@ export default class Screen extends ScreenBase {
     this.navigate("sign-in");
   }
 
-  refresh() {
+  async refresh() {
     if (this.loading()) return;
-    this.attempts = this.attempts + 1;
-    this.loading.set(true);
-    this.loadError.set(false);
-    const failThisTime = this.attempts % 2 === 0;
-    setTimeout(() => {
-      this.loading.set(false);
-      if (failThisTime) {
-        this.loadError.set(true);
-      } else {
-        this.loadError.set(false);
-        this.syncLabel.set("Loaded just now");
-        this.notice.set("Shelf list is up to date.");
-      }
-    }, 700);
+    await this.load();
+    if (!this.loadError()) {
+      this.notice.set("Shelf list is up to date.");
+    }
   }
 }
