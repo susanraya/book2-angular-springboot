@@ -8,6 +8,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -48,10 +49,26 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
   }
 
   private Optional<User> resolveUser(String token) {
+    LocalDateTime now = LocalDateTime.now();
     return sessionRepository
         .findByToken(token)
         .filter(session -> !Boolean.TRUE.equals(session.getRevoked()))
-        .filter(session -> session.getExpiresAt().isAfter(LocalDateTime.now()))
-        .map(Session::getUser);
+        .filter(session -> session.getExpiresAt().isAfter(now))
+        .map(session -> {
+          extendActivity(session, now);
+          return session.getUser();
+        });
+  }
+
+  /**
+   * Marks the session active just now and slides its expiry forward by the same lifetime it was
+   * granted at sign-in (AC-009): a session in continued use never goes idle, while one left alone
+   * still lapses once that lifetime passes with no request to renew it.
+   */
+  private void extendActivity(Session session, LocalDateTime now) {
+    Duration lifetime = Duration.between(session.getLastActiveAt(), session.getExpiresAt());
+    session.setLastActiveAt(now);
+    session.setExpiresAt(now.plus(lifetime));
+    sessionRepository.save(session);
   }
 }
