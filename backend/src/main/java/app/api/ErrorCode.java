@@ -15,7 +15,13 @@ public enum ErrorCode {
    * Sign-in was submitted with an email/password pair that does not match a registered account.
    * Deliberately generic: it never reveals whether the email or the password was wrong.
    */
-  INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "The email or password is incorrect.");
+  INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "The email or password is incorrect."),
+
+  /**
+   * The session token on the request is missing, was revoked by sign-out, or has expired from
+   * inactivity beyond its configured lifetime.
+   */
+  SESSION_INVALID(HttpStatus.UNAUTHORIZED, "The session is invalid or has expired.");
 
   private final HttpStatus status;
   private final String message;

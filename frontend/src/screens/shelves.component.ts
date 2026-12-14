@@ -3,6 +3,8 @@
 import { Component, signal, computed } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
+import { api } from "@/api/client";
+import { clearSessionToken } from "@/lib/api";
 import { ScreenBase } from "@/lib/screen-base";
 import { UI_KIT } from "@/lib/ui";
 const template = `
@@ -418,7 +420,9 @@ export default class Screen extends ScreenBase {
     this.navigate("shelf-detail");
   }
 
-  signOut() {
+  async signOut() {
+    await api.POST("/api/auth/sign-out");
+    clearSessionToken();
     this.navigate("sign-in");
   }
 

@@ -1,6 +1,7 @@
 import { Component } from "@angular/core";
 import { RouterLink, RouterLinkActive, RouterOutlet, type Routes } from "@angular/router";
 
+import { requireSessionGuard } from "@/lib/navigate";
 import SignInScreen from "@/screens/sign-in.component";
 import SignUpScreen from "@/screens/sign-up.component";
 import ShelvesScreen from "@/screens/shelves.component";
@@ -60,6 +61,8 @@ export const routes: Routes = [
   {
     path: "",
     component: AppShellComponent,
+    canActivate: [requireSessionGuard],
+    canActivateChild: [requireSessionGuard],
     children: [
       { path: "shelves", component: ShelvesScreen },
       { path: "shelf-detail", component: ShelfDetailScreen },

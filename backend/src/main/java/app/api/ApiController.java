@@ -1,8 +1,17 @@
 package app.api;
 
 import app.Stubs;
+import app.model.Session;
+import app.model.SessionRepository;
+import app.security.SignOutResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -15,19 +24,59 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>Endpoints the approved API spec declares without naming a component that owns them.
  *
- * <p>Every handler is a stub returning a placeholder. The shape comes from the approved API spec;
- * the behaviour does not exist yet.
+ * <p>Every handler besides sign-out is a stub returning a placeholder. The shape comes from the
+ * approved API spec; the behaviour does not exist yet.
  */
 @RestController
 public class ApiController {
+
+  private static final String BEARER_PREFIX = "Bearer ";
+
+  private final SessionRepository sessionRepository;
+
+  public ApiController(SessionRepository sessionRepository) {
+    this.sessionRepository = sessionRepository;
+  }
 
   /** Revoke the current session token so it can no longer be used. */
   @Operation(
       operationId = "post_api_auth_sign_out",
       summary = "Revoke the current session token so it can no longer be used.")
+  @ApiResponse(
+      responseCode = "401",
+      description =
+          "The session token is missing, was already revoked, or has expired from inactivity.",
+      content = @Content(schema = @Schema(implementation = ApiError.class)))
   @PostMapping("/api/auth/sign-out")
-  public Map<String, String> postApiAuthSignOut() {
-    return Stubs.notImplemented("POST /api/auth/sign-out");
+  public SignOutResponse postApiAuthSignOut(HttpServletRequest request) {
+    Session session =
+        currentLiveSession(request).orElseThrow(ErrorCode.SESSION_INVALID::toException);
+    session.setRevoked(true);
+    sessionRepository.save(session);
+    return new SignOutResponse();
+  }
+
+  /**
+   * Resolves the bearer token on the request to its session, when that session is neither revoked
+   * nor expired from inactivity.
+   */
+  private Optional<Session> currentLiveSession(HttpServletRequest request) {
+    String token = bearerToken(request);
+    if (token == null) {
+      return Optional.empty();
+    }
+    return sessionRepository
+        .findByToken(token)
+        .filter(session -> !Boolean.TRUE.equals(session.getRevoked()))
+        .filter(session -> session.getExpiresAt().isAfter(LocalDateTime.now()));
+  }
+
+  private static String bearerToken(HttpServletRequest request) {
+    String header = request.getHeader("Authorization");
+    if (header != null && header.startsWith(BEARER_PREFIX)) {
+      return header.substring(BEARER_PREFIX.length()).trim();
+    }
+    return null;
   }
 
   /** Return the signed-in user; used by the SPA to confirm the session is still valid. */
