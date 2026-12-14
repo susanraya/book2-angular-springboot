@@ -4,7 +4,7 @@ export const brand = {
   neutralColor: "#555555",
   backgroundColor: "#f3f3f1",
   radius: "99px",
-  fontHeading: "inter, \"inter Fallback\", Arial, Helvetica, sans-serif",
-  fontBody: "inter, \"inter Fallback\", Arial, Helvetica, sans-serif",
+  fontHeading: 'inter, "inter Fallback", Arial, Helvetica, sans-serif',
+  fontBody: 'inter, "inter Fallback", Arial, Helvetica, sans-serif',
   density: "comfortable",
 } as const;

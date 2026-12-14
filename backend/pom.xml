@@ -62,6 +62,10 @@
       <scope>test</scope>
     </dependency>
     <!-- aisdlc:managed:begin -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
     <!-- aisdlc:managed:end -->
   </dependencies>
 

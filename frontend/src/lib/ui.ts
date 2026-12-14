@@ -69,7 +69,10 @@ export class CardHeaderDirective {}
 
 @Directive({
   selector: "[uiCardTitle]",
-  host: { class: "text-base font-semibold tracking-tight text-slate-900", style: "font-family: var(--brand-font-heading)" },
+  host: {
+    class: "text-base font-semibold tracking-tight text-slate-900",
+    style: "font-family: var(--brand-font-heading)",
+  },
 })
 export class CardTitleDirective {}
 
@@ -93,19 +96,28 @@ export class CardFooterDirective {}
 
 @Directive({
   selector: "[uiInput]",
-  host: { class: "w-full rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] h-9" },
+  host: {
+    class:
+      "w-full rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] h-9",
+  },
 })
 export class InputDirective {}
 
 @Directive({
   selector: "[uiTextarea]",
-  host: { class: "w-full rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] min-h-[80px]" },
+  host: {
+    class:
+      "w-full rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] min-h-[80px]",
+  },
 })
 export class TextareaDirective {}
 
 @Directive({
   selector: "[uiSelect]",
-  host: { class: "w-full rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] h-9" },
+  host: {
+    class:
+      "w-full rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] h-9",
+  },
 })
 export class SelectDirective {}
 
@@ -147,7 +159,9 @@ export class TRDirective {}
 
 @Directive({
   selector: "[uiTH]",
-  host: { class: "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500" },
+  host: {
+    class: "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500",
+  },
 })
 export class THDirective {}
 
@@ -278,7 +292,10 @@ export class TabsComponent {
   host: { class: "block rounded-[var(--brand-radius)] border border-slate-200 bg-white p-4" },
   template: `
     <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ label }}</p>
-    <p class="mt-1 text-2xl font-semibold text-slate-900" style="font-family: var(--brand-font-heading)">
+    <p
+      class="mt-1 text-2xl font-semibold text-slate-900"
+      style="font-family: var(--brand-font-heading)"
+    >
       {{ value }}
     </p>
     @if (hint) {
@@ -333,7 +350,11 @@ export class EmptyComponent {
             <svg:path [attr.d]="shape[1]['d']" />
           }
           @case ("circle") {
-            <svg:circle [attr.cx]="shape[1]['cx']" [attr.cy]="shape[1]['cy']" [attr.r]="shape[1]['r']" />
+            <svg:circle
+              [attr.cx]="shape[1]['cx']"
+              [attr.cy]="shape[1]['cy']"
+              [attr.r]="shape[1]['r']"
+            />
           }
           @default {
             <svg:rect

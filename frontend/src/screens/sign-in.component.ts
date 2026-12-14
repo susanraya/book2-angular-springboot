@@ -1,8 +1,10 @@
 // @ts-nocheck -- generated from the approved design under its plain-JavaScript contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import { Component, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 import { ScreenBase } from "@/lib/screen-base";
 import { UI_KIT } from "@/lib/ui";
 const template = `
@@ -216,22 +218,25 @@ const template = `
   template,
 })
 export default class Screen extends ScreenBase {
-  reduced = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  reduced =
+    typeof window !== "undefined" &&
+    !!window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  email = signal('susan.raya@quorq.ai');
-  password = signal('');
+  email = signal("susan.raya@quorq.ai");
+  password = signal("");
   showPassword = signal(false);
-  emailError = signal('');
-  passwordError = signal('');
-  formError = signal('');
-  status = signal('idle');
+  emailError = signal("");
+  passwordError = signal("");
+  formError = signal("");
+  status = signal("idle");
   notice = signal(true);
-  submittedEmail = signal('');
+  submittedEmail = signal("");
   revealed = signal(false);
   entered = signal(this.reduced);
 
-  ease = 'cubic-bezier(0.2, 0.75, 0.2, 1)';
-  shadow = 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px, rgba(255, 255, 255, 0.35) 0px 1px 0px 0px inset';
+  ease = "cubic-bezier(0.2, 0.75, 0.2, 1)";
+  shadow = "rgba(0, 0, 0, 0.05) 0px 1px 2px 0px, rgba(255, 255, 255, 0.35) 0px 1px 0px 0px inset";
 
   spines = [
     { h: 34, w: 9, t: 0.1 },
@@ -240,7 +245,7 @@ export default class Screen extends ScreenBase {
     { h: 62, w: 14, t: 0.12 },
     { h: 40, w: 10, t: 0.3 },
     { h: 50, w: 9, t: 0.15 },
-    { h: 30, w: 12, t: 0.22 }
+    { h: 30, w: 12, t: 0.22 },
   ];
 
   boot = (() => {
@@ -251,7 +256,7 @@ export default class Screen extends ScreenBase {
   })();
 
   parse(hex) {
-    const raw = String(hex || '#171717').replace('#', '');
+    const raw = String(hex || "#171717").replace("#", "");
     const full = raw.length === 3 ? raw[0] + raw[0] + raw[1] + raw[1] + raw[2] + raw[2] : raw;
     const n = parseInt(full, 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -259,7 +264,7 @@ export default class Screen extends ScreenBase {
 
   tint(alpha) {
     const c = this.parse(this.brand.primaryColor);
-    return 'rgba(' + c[0] + ', ' + c[1] + ', ' + c[2] + ', ' + alpha + ')';
+    return "rgba(" + c[0] + ", " + c[1] + ", " + c[2] + ", " + alpha + ")";
   }
 
   surface(mix, alpha) {
@@ -267,12 +272,15 @@ export default class Screen extends ScreenBase {
     const r = Math.round(c[0] + (255 - c[0]) * mix);
     const g = Math.round(c[1] + (255 - c[1]) * mix);
     const b = Math.round(c[2] + (255 - c[2]) * mix);
-    return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+    return "rgba(" + r + ", " + g + ", " + b + ", " + alpha + ")";
   }
 
   motion(props, ms) {
-    if (this.reduced) return 'none';
-    return props.split(', ').map((p) => p + ' ' + ms + 'ms ' + this.ease).join(', ');
+    if (this.reduced) return "none";
+    return props
+      .split(", ")
+      .map((p) => p + " " + ms + "ms " + this.ease)
+      .join(", ");
   }
 
   reveal() {
@@ -285,56 +293,62 @@ export default class Screen extends ScreenBase {
   }
 
   focusField(id) {
-    if (typeof document === 'undefined') return;
+    if (typeof document === "undefined") return;
     const el = document.getElementById(id);
     if (el && el.focus) el.focus();
   }
 
-  submit() {
-    if (this.status() === 'checking') return;
+  async submit() {
+    if (this.status() === "checking") return;
 
-    const address = (this.email() || '').trim();
-    const secret = this.password() || '';
+    const address = (this.email() || "").trim();
+    const secret = this.password() || "";
     let valid = true;
 
-    this.formError.set('');
+    this.formError.set("");
 
     if (!address) {
-      this.emailError.set('Enter the email you signed up with.');
+      this.emailError.set("Enter the email you signed up with.");
       valid = false;
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
-      this.emailError.set('That is not a complete email address. Check for a typo.');
+      this.emailError.set("That is not a complete email address. Check for a typo.");
       valid = false;
     } else {
-      this.emailError.set('');
+      this.emailError.set("");
     }
 
     if (!secret) {
-      this.passwordError.set('Enter your password.');
+      this.passwordError.set("Enter your password.");
       valid = false;
     } else {
-      this.passwordError.set('');
+      this.passwordError.set("");
     }
 
     if (!valid) {
-      this.focusField(this.emailError() ? 'email' : 'password');
+      this.focusField(this.emailError() ? "email" : "password");
       return;
     }
 
-    this.status.set('checking');
+    this.status.set("checking");
 
-    setTimeout(() => {
-      if (address.toLowerCase().endsWith('@quorq.ai')) {
-        this.submittedEmail.set(address);
-        this.notice.set(false);
-        this.status.set('signed-in');
-        this.reveal();
-      } else {
-        this.status.set('idle');
-        this.formError.set('That email and password do not match an account. Check both and try again.');
-        this.reveal();
-        this.focusField('email');
-      }
-    }, 700);
+    const { data, error } = await api.POST("/api/auth/sign-in", {
+      body: { email: address, password: secret },
+    });
+
+    if (error) {
+      this.status.set("idle");
+      this.formError.set(
+        "That email and password do not match an account. Check both and try again.",
+      );
+      this.reveal();
+      this.focusField("email");
+      return;
+    }
+
+    setSessionToken(data.token);
+    this.submittedEmail.set(address);
+    this.notice.set(false);
+    this.status.set("signed-in");
+    this.reveal();
   }
 }
