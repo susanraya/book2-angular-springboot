@@ -3,6 +3,8 @@ package app.api;
 import app.Stubs;
 import app.model.Session;
 import app.model.SessionRepository;
+import app.model.Shelve;
+import app.model.ShelveRepository;
 import app.model.User;
 import app.security.SignOutResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,11 +15,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -34,9 +40,31 @@ public class ApiController {
   private static final String BEARER_PREFIX = "Bearer ";
 
   private final SessionRepository sessionRepository;
+  private final ShelveRepository shelveRepository;
 
+  /**
+   * Legacy single-dependency constructor, kept for existing unit tests that build this controller
+   * directly with only a {@link SessionRepository}; such a controller cannot serve the shelf
+   * endpoints that need {@link ShelveRepository}.
+   */
   public ApiController(SessionRepository sessionRepository) {
+    this(sessionRepository, null);
+  }
+
+  @Autowired
+  public ApiController(SessionRepository sessionRepository, ShelveRepository shelveRepository) {
     this.sessionRepository = sessionRepository;
+    this.shelveRepository = shelveRepository;
+  }
+
+  /** The signed-in user the current request was authenticated as. */
+  private User currentUser() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    Object principal = authentication == null ? null : authentication.getPrincipal();
+    if (principal instanceof User user) {
+      return user;
+    }
+    throw ErrorCode.SESSION_INVALID.toException();
   }
 
   /** Revoke the current session token so it can no longer be used. */
@@ -112,8 +140,19 @@ public class ApiController {
       summary =
           "Create a shelf with a name up to 100 characters. Rejects empty/too-long names and duplicate names for this user.")
   @PostMapping("/api/shelves")
-  public Map<String, String> postApiShelves() {
-    return Stubs.notImplemented("POST /api/shelves");
+  public Map<String, String> postApiShelves(
+      @RequestBody(required = false) Map<String, String> body) {
+    User owner = currentUser();
+    String name = body == null ? null : body.get("name");
+    if (name == null || name.isBlank() || name.length() > 100) {
+      throw ErrorCode.VALIDATION_ERROR.toException();
+    }
+    Shelve shelf = new Shelve();
+    shelf.setOwner(owner);
+    shelf.setName(name);
+    shelf.setCreatedAt(LocalDateTime.now());
+    shelf = shelveRepository.save(shelf);
+    return Map.of("id", String.valueOf(shelf.getId()), "name", shelf.getName());
   }
 
   /**
