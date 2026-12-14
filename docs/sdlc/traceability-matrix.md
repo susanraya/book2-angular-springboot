@@ -9,17 +9,17 @@ Built from recorded links, not written by a model: requirement key → plan item
 <!-- sdlc:auto:start matrix -->
 | Requirement | Epic | Title | Plan items | Sprint | Design | Code | Commits | Ticket | Test step | Tests | Result | AC tests | Deployed |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| US-001 | EPIC-001 | Sign up with email and password | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-002 | EPIC-001 | Sign in | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-003 | EPIC-001 | Sign out | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-004 | EPIC-001 | Signed-out visitors see only the sign-in page | — | — | — | — | — | not started | not run | 0 | No tests | 0/1 tested · 0/1 passing | — |
-| US-005 | EPIC-001 | Sessions expire and end when the account is no longer active | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-006 | EPIC-002 | See only my own shelves and books | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-007 | EPIC-003 | Create a shelf | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-008 | EPIC-003 | Rename a shelf | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-009 | EPIC-003 | Delete a shelf and its books | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-010 | EPIC-004 | Add a book to a shelf | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-011 | EPIC-004 | View a shelf's books newest-first | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-012 | EPIC-004 | Toggle a book between read and not-read | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-013 | EPIC-004 | Delete a book | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-001 | EPIC-001 | Sign up with email and password | US-001 | 1 | POST /api/auth/sign-up, api, db, users, web_spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-002 | EPIC-001 | Sign in | US-002 | 1 | POST /api/auth/sign-in, api, db, sessions, users, web_spa | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-003 | EPIC-001 | Sign out | US-003 | 1 | POST /api/auth/sign-out, api, db, sessions | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-004 | EPIC-001 | Signed-out visitors see only the sign-in page | US-004 | 1 | GET /api/me, api, sessions, web_spa | — | — | not started | not run | 0 | No tests | 0/1 tested · 0/1 passing | — |
+| US-005 | EPIC-001 | Sessions expire and end when the account is no longer active | US-005 | 2 | api, db, sessions | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-006 | EPIC-002 | See only my own shelves and books | US-006 | 1 | api, books, db, shelves, users | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-007 | EPIC-003 | Create a shelf | US-007 | 2 | GET /api/shelves, POST /api/shelves, api, db, shelves, web_spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-008 | EPIC-003 | Rename a shelf | US-008 | 2 | PATCH /api/shelves/{shelfId}, api, db, shelves, web_spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-009 | EPIC-003 | Delete a shelf and its books | US-009 | 2 | DELETE /api/shelves/{shelfId}, api, books, db, shelves, web_spa | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-010 | EPIC-004 | Add a book to a shelf | US-010 | 2 | POST /api/shelves/{shelfId}/books, api, books, db, web_spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-011 | EPIC-004 | View a shelf's books newest-first | US-011 | 2 | GET /api/shelves/{shelfId}/books, api, books, web_spa | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-012 | EPIC-004 | Toggle a book between read and not-read | US-012 | 2 | PATCH /api/books/{bookId}/read, api, books, db, web_spa | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-013 | EPIC-004 | Delete a book | US-013 | 3 | DELETE /api/books/{bookId}, api, books, db, web_spa | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
 <!-- sdlc:auto:end matrix -->
