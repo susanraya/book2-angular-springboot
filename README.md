@@ -28,3 +28,6 @@ sh mvnw test
 sh mvnw checkstyle:check spotless:check
 sh mvnw spotless:apply
 ```
+
+Copy `.env.example` to `.env` to configure it; `SESSION_TIMEOUT_MINUTES` sets how long a
+sign-in session stays valid before it must be renewed.

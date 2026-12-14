@@ -9,7 +9,13 @@ public enum ErrorCode {
   EMAIL_ALREADY_IN_USE(HttpStatus.CONFLICT, "This email is already registered to an account."),
 
   /** The request body failed validation (missing or malformed fields). */
-  VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "The request contains invalid or missing input.");
+  VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "The request contains invalid or missing input."),
+
+  /**
+   * Sign-in was submitted with an email/password pair that does not match a registered account.
+   * Deliberately generic: it never reveals whether the email or the password was wrong.
+   */
+  INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "The email or password is incorrect.");
 
   private final HttpStatus status;
   private final String message;
@@ -29,6 +35,6 @@ public enum ErrorCode {
 
   /** Builds a {@link ResponseStatusException} carrying this error's status and message. */
   public ResponseStatusException toException() {
-    return new ResponseStatusException(status, message);
+    return new ApiException(this);
   }
 }

@@ -3,6 +3,8 @@
 import { Component, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 import { ScreenBase } from "@/lib/screen-base";
 import { UI_KIT } from "@/lib/ui";
 const template = `
@@ -296,7 +298,7 @@ export default class Screen extends ScreenBase {
     if (el && el.focus) el.focus();
   }
 
-  submit() {
+  async submit() {
     if (this.status() === "checking") return;
 
     const address = (this.email() || "").trim();
@@ -329,20 +331,24 @@ export default class Screen extends ScreenBase {
 
     this.status.set("checking");
 
-    setTimeout(() => {
-      if (address.toLowerCase().endsWith("@quorq.ai")) {
-        this.submittedEmail.set(address);
-        this.notice.set(false);
-        this.status.set("signed-in");
-        this.reveal();
-      } else {
-        this.status.set("idle");
-        this.formError.set(
-          "That email and password do not match an account. Check both and try again.",
-        );
-        this.reveal();
-        this.focusField("email");
-      }
-    }, 700);
+    const { data, error } = await api.POST("/api/auth/sign-in", {
+      body: { email: address, password: secret },
+    });
+
+    if (error) {
+      this.status.set("idle");
+      this.formError.set(
+        "That email and password do not match an account. Check both and try again.",
+      );
+      this.reveal();
+      this.focusField("email");
+      return;
+    }
+
+    setSessionToken(data.token);
+    this.submittedEmail.set(address);
+    this.notice.set(false);
+    this.status.set("signed-in");
+    this.reveal();
   }
 }

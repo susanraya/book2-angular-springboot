@@ -189,6 +189,10 @@ export interface components {
             code?: string;
             message?: string;
         };
+        SignInRequest: {
+            email: string;
+            password: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -352,17 +356,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description The email or password does not match a registered account. Never indicates which field was wrong. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

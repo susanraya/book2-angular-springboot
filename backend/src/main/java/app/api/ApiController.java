@@ -21,19 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class ApiController {
 
-  /**
-   * Authenticate and establish a server-side session; returns an opaque token in the body. Invalid
-   * credentials return a generic error.
-   */
-  @Operation(
-      operationId = "post_api_auth_sign_in",
-      summary =
-          "Authenticate and establish a server-side session; returns an opaque token in the body. Invalid credentials return a generic error.")
-  @PostMapping("/api/auth/sign-in")
-  public Map<String, String> postApiAuthSignIn() {
-    return Stubs.notImplemented("POST /api/auth/sign-in");
-  }
-
   /** Revoke the current session token so it can no longer be used. */
   @Operation(
       operationId = "post_api_auth_sign_out",
