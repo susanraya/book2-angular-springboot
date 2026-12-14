@@ -21,7 +21,10 @@ public enum ErrorCode {
    * The session token on the request is missing, was revoked by sign-out, or has expired from
    * inactivity beyond its configured lifetime.
    */
-  SESSION_INVALID(HttpStatus.UNAUTHORIZED, "The session is invalid or has expired.");
+  SESSION_INVALID(HttpStatus.UNAUTHORIZED, "The session is invalid or has expired."),
+
+  /** Shelf creation (or rename) was submitted with a name the user already has a shelf with. */
+  SHELF_NAME_TAKEN(HttpStatus.CONFLICT, "You already have a shelf with this name.");
 
   private final HttpStatus status;
   private final String message;

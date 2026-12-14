@@ -135,45 +135,6 @@ public class ApiController {
     return new MeResponse(user.getId(), user.getEmail());
   }
 
-  /** List the signed-in user's shelves. */
-  @Operation(operationId = "get_api_shelves", summary = "List the signed-in user's shelves.")
-  @GetMapping("/api/shelves")
-  public List<Map<String, Object>> getApiShelves() {
-    User owner = currentUser();
-    List<Shelve> shelves = shelveRepository.findByOwnerOrderByCreatedAtDesc(owner);
-    List<Map<String, Object>> response = new ArrayList<>();
-    for (Shelve shelf : shelves) {
-      response.add(shelfResponse(shelf, bookRepository.countByShelf(shelf)));
-    }
-    return response;
-  }
-
-  /**
-   * Create a shelf with a name up to 100 characters. Rejects empty/too-long names and duplicate
-   * names for this user.
-   */
-  @Operation(
-      operationId = "post_api_shelves",
-      summary =
-          "Create a shelf with a name up to 100 characters. Rejects empty/too-long names and duplicate names for this user.")
-  @PostMapping("/api/shelves")
-  public Map<String, Object> postApiShelves(
-      @RequestBody(required = false) Map<String, String> body) {
-    User owner = currentUser();
-    String name = body == null ? null : body.get("name");
-    validateShelfName(name);
-    if (shelveRepository.existsByOwnerAndNameIgnoreCase(owner, name)) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT, "A shelf with this name already exists.");
-    }
-    Shelve shelf = new Shelve();
-    shelf.setOwner(owner);
-    shelf.setName(name);
-    shelf.setCreatedAt(LocalDateTime.now());
-    shelf = shelveRepository.save(shelf);
-    return shelfResponse(shelf, 0);
-  }
-
   /**
    * Rename one of the user's shelves under the same uniqueness and length rules. Other users'
    * shelves report not found.

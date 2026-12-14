@@ -126,6 +126,91 @@ describe("my shelves screen", () => {
     expect(TestBed.inject(Router).url).toBe("/sign-in");
   });
 
+  it("[AC-014] creates a shelf with a valid name and shows it in the list", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "shf_new", name: "To Read" }));
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const input: HTMLInputElement = fixture.nativeElement.querySelector("#shelf-name");
+    input.value = "To Read";
+    input.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    await component.createShelf();
+    await fixture.whenStable();
+
+    expect(api.POST).toHaveBeenCalledWith("/api/shelves", { body: { name: "To Read" } });
+    expect(component.shelves().some((s: { name: string }) => s.name === "To Read")).toBe(true);
+    expect(component.createError()).toBe("");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain('Shelf "To Read" created. It holds no books yet.');
+  });
+
+  it("[AC-015] does not create a shelf whose name is already used and reports it is taken", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([{ id: "shf_1", name: "To Read", bookCount: 0 }]));
+    const post = vi.spyOn(api, "POST");
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    component.newName.set("To Read");
+    await component.createShelf();
+    await fixture.whenStable();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(component.shelves().length).toBe(1);
+    expect(component.createError()).toBe(
+      'You already have a shelf called "To Read". Pick another name.',
+    );
+  });
+
+  it("[AC-015] reports the name is taken when the server rejects it as a duplicate", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
+    vi.spyOn(api, "POST").mockResolvedValue(fail(409, "SHELF_NAME_TAKEN", "Name is taken"));
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    component.newName.set("To Read");
+    await component.createShelf();
+    await fixture.whenStable();
+
+    expect(component.shelves().length).toBe(0);
+    expect(component.createError()).toBe(
+      'You already have a shelf called "To Read". Pick another name.',
+    );
+  });
+
+  it("[AC-016] does not create a shelf when the name is empty and reports it is invalid", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
+    const post = vi.spyOn(api, "POST");
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    component.newName.set("   ");
+    await component.createShelf();
+    await fixture.whenStable();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(component.shelves().length).toBe(0);
+    expect(component.createError()).toBe("Type a name before creating the shelf.");
+  });
+
+  it("[AC-016] does not create a shelf when the name is longer than 100 characters and reports it is invalid", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
+    const post = vi.spyOn(api, "POST");
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const tooLong = "a".repeat(101);
+    component.newName.set(tooLong);
+    await component.createShelf();
+    await fixture.whenStable();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(component.shelves().length).toBe(0);
+    expect(component.createError()).toBe("That name is 101 characters. Shelf names stop at 100.");
+  });
+
   it("[AC-006] ends the local session and returns to sign-in even if the sign-out call fails", async () => {
     setSessionToken(crypto.randomUUID());
     vi.spyOn(api, "GET").mockResolvedValue(ok([]));

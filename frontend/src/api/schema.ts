@@ -180,18 +180,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        SignUpRequest: {
-            /** Format: email */
-            email: string;
-            password: string;
+        CreateShelveRequest: {
+            name: string;
         };
         ApiError: {
             code?: string;
             message?: string;
         };
+        SignUpRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+        };
         SignInRequest: {
             email: string;
             password: string;
+        };
+        ShelveResponse: {
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            bookCount?: number;
         };
     };
     responses: never;
@@ -217,9 +226,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["ShelveResponse"][];
                 };
             };
         };
@@ -231,23 +238,28 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: string;
-                };
+                "application/json": components["schemas"]["CreateShelveRequest"];
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description The name is empty or longer than 100 characters. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The user already has a shelf with this name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };
