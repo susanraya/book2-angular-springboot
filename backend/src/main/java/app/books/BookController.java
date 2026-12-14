@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -38,5 +39,19 @@ public class BookController {
   public List<BookResponse> getApiShelvesByShelfidBooks(@PathVariable("shelfId") String shelfId) {
     User owner = bookService.currentUser();
     return bookService.listBooks(owner, shelfId);
+  }
+
+  /** Toggle a book between read and not-read. Other users' books report not found. */
+  @Operation(
+      operationId = "patch_api_books_by_bookid_read",
+      summary = "Toggle a book between read and not-read. Other users' books report not found.")
+  @ApiResponse(
+      responseCode = "404",
+      description = "The book does not exist, or belongs to another user.",
+      content = @Content(schema = @Schema(implementation = ApiError.class)))
+  @PatchMapping("/api/books/{bookId}/read")
+  public BookResponse patchApiBooksByBookidRead(@PathVariable("bookId") String bookId) {
+    User owner = bookService.currentUser();
+    return bookService.toggleRead(owner, bookId);
   }
 }

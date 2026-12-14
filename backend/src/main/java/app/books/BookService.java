@@ -44,18 +44,35 @@ public class BookService {
         .toList();
   }
 
+  /**
+   * Flips this owner's book between read and not-read. Rejects a book id this owner does not have.
+   */
+  public BookResponse toggleRead(User owner, String bookId) {
+    Book book = findOwnedBook(bookId, owner);
+    book.setRead(!Boolean.TRUE.equals(book.getRead()));
+    book = bookRepository.save(book);
+    return toResponse(book);
+  }
+
+  private Book findOwnedBook(String bookId, User owner) {
+    Long id = parseId(bookId, ErrorCode.BOOK_NOT_FOUND);
+    return bookRepository
+        .findByIdAndOwner(id, owner)
+        .orElseThrow(ErrorCode.BOOK_NOT_FOUND::toException);
+  }
+
   private Shelve findOwnedShelf(String shelfId, User owner) {
-    Long id = parseId(shelfId);
+    Long id = parseId(shelfId, ErrorCode.SHELF_NOT_FOUND);
     return shelveRepository
         .findByIdAndOwner(id, owner)
         .orElseThrow(ErrorCode.SHELF_NOT_FOUND::toException);
   }
 
-  private static Long parseId(String raw) {
+  private static Long parseId(String raw, ErrorCode notFound) {
     try {
       return Long.valueOf(raw);
     } catch (NumberFormatException e) {
-      throw ErrorCode.SHELF_NOT_FOUND.toException();
+      throw notFound.toException();
     }
   }
 

@@ -58,4 +58,24 @@ class BookControllerTest {
 
     assertThat(response).isEmpty();
   }
+
+  @Test
+  void testAc027DelegatesTogglingToTheService() {
+    BookResponse expected = new BookResponse("101", "Dune", "Frank Herbert", true);
+    when(bookService.toggleRead(owner, "101")).thenReturn(expected);
+
+    BookResponse response = bookController.patchApiBooksByBookidRead("101");
+
+    assertThat(response).isEqualTo(expected);
+  }
+
+  @Test
+  void testAc028DelegatesTogglingBackToNotReadToTheService() {
+    BookResponse expected = new BookResponse("102", "1984", "George Orwell", false);
+    when(bookService.toggleRead(owner, "102")).thenReturn(expected);
+
+    BookResponse response = bookController.patchApiBooksByBookidRead("102");
+
+    assertThat(response).isEqualTo(expected);
+  }
 }

@@ -87,4 +87,44 @@ class BookServiceTest {
         .isInstanceOf(ApiException.class)
         .matches(ex -> ((ApiException) ex).getCode() == ErrorCode.SHELF_NOT_FOUND);
   }
+
+  @Test
+  void testAc027TogglesANotReadBookToRead() {
+    Book dune = book(101L, "Dune", "Frank Herbert", false);
+    when(bookRepository.findByIdAndOwner(101L, owner)).thenReturn(Optional.of(dune));
+    when(bookRepository.save(dune)).thenReturn(dune);
+
+    BookResponse response = bookService.toggleRead(owner, "101");
+
+    assertThat(response.read()).isTrue();
+    assertThat(dune.getRead()).isTrue();
+  }
+
+  @Test
+  void testAc028TogglesAReadBookToNotRead() {
+    Book orwell = book(102L, "1984", "George Orwell", true);
+    when(bookRepository.findByIdAndOwner(102L, owner)).thenReturn(Optional.of(orwell));
+    when(bookRepository.save(orwell)).thenReturn(orwell);
+
+    BookResponse response = bookService.toggleRead(owner, "102");
+
+    assertThat(response.read()).isFalse();
+    assertThat(orwell.getRead()).isFalse();
+  }
+
+  @Test
+  void testAc027RejectsABookOwnedByAnotherUserAsNotFound() {
+    when(bookRepository.findByIdAndOwner(200L, owner)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> bookService.toggleRead(owner, "200"))
+        .isInstanceOf(ApiException.class)
+        .matches(ex -> ((ApiException) ex).getCode() == ErrorCode.BOOK_NOT_FOUND);
+  }
+
+  @Test
+  void testAc027RejectsANonNumericBookIdAsNotFound() {
+    assertThatThrownBy(() -> bookService.toggleRead(owner, "not-a-number"))
+        .isInstanceOf(ApiException.class)
+        .matches(ex -> ((ApiException) ex).getCode() == ErrorCode.BOOK_NOT_FOUND);
+  }
 }

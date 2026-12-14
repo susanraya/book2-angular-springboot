@@ -309,6 +309,66 @@ describe("shelf screen", () => {
     expect(secondTitleIndex).toBeLessThan(thirdTitleIndex);
   });
 
+  it("[AC-027] toggling a not-read book marks it read", async () => {
+    select("shf_1", "To Read");
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok([
+        {
+          id: "bk_1",
+          title: "Piranesi",
+          author: "Susanna Clarke",
+          read: false,
+          createdAt: "2026-12-01T00:00:00",
+        },
+      ]),
+    );
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+
+    vi.spyOn(api, "PATCH").mockResolvedValue(ok({ id: "bk_1", read: true }));
+    await component.toggleRead(component.books()[0]);
+    await fixture.whenStable();
+
+    expect(api.PATCH).toHaveBeenCalledWith("/api/books/{bookId}/read", {
+      params: { path: { bookId: "bk_1" } },
+      body: { read: true },
+    });
+    expect(component.books()[0].read).toBe(true);
+    expect(component.toast()).toBe("Piranesi is marked read.");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("Mark not read");
+  });
+
+  it("[AC-028] toggling a read book marks it not-read", async () => {
+    select("shf_1", "To Read");
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok([
+        {
+          id: "bk_1",
+          title: "Piranesi",
+          author: "Susanna Clarke",
+          read: true,
+          createdAt: "2026-12-01T00:00:00",
+        },
+      ]),
+    );
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+
+    vi.spyOn(api, "PATCH").mockResolvedValue(ok({ id: "bk_1", read: false }));
+    await component.toggleRead(component.books()[0]);
+    await fixture.whenStable();
+
+    expect(api.PATCH).toHaveBeenCalledWith("/api/books/{bookId}/read", {
+      params: { path: { bookId: "bk_1" } },
+      body: { read: false },
+    });
+    expect(component.books()[0].read).toBe(false);
+    expect(component.toast()).toBe("Piranesi is back to not read.");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("Mark as read");
+  });
+
   it("[AC-026] an empty shelf shows an empty list with no error", async () => {
     select("shf_1", "To Read");
     vi.spyOn(api, "GET").mockResolvedValue(ok([]));

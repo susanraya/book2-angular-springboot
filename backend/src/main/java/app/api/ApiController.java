@@ -18,7 +18,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -193,19 +192,6 @@ public class ApiController {
     return new DeleteShelveResponse(shelfId);
   }
 
-  /** Toggle a book between read and not-read. Other users' books report not found. */
-  @Operation(
-      operationId = "patch_api_books_by_bookid_read",
-      summary = "Toggle a book between read and not-read. Other users' books report not found.")
-  @PatchMapping("/api/books/{bookId}/read")
-  public Map<String, Object> patchApiBooksByBookidRead(@PathVariable("bookId") String bookId) {
-    User owner = currentUser();
-    Book book = findOwnedBook(bookId, owner);
-    book.setRead(!Boolean.TRUE.equals(book.getRead()));
-    book = bookRepository.save(book);
-    return bookResponse(book);
-  }
-
   /** Delete one of the user's books. Other users' books report not found. */
   @Operation(
       operationId = "delete_api_books_by_bookid",
@@ -238,14 +224,5 @@ public class ApiController {
     } catch (NumberFormatException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Not found.");
     }
-  }
-
-  private static Map<String, Object> bookResponse(Book book) {
-    Map<String, Object> response = new LinkedHashMap<>();
-    response.put("id", String.valueOf(book.getId()));
-    response.put("title", book.getTitle());
-    response.put("author", book.getAuthor());
-    response.put("read", book.getRead());
-    return response;
   }
 }
