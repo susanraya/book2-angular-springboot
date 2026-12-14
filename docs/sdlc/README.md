@@ -15,7 +15,7 @@ A personal bookshelf app. A person can: 1. Sign up with an email and a password,
 |---|---|
 | [Requirements](requirements/README.md) | v1 approved |
 | [Architecture](architecture/README.md) | 17 entries |
-| [Planning](planning/README.md) | 4 entries |
+| [Planning](planning/README.md) | 7 entries |
 | [Development](development/README.md) | 0 entries |
 | [Testing](testing/README.md) | 0 entries |
 | [Deployment](deployment/README.md) | 0 entries |
