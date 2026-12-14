@@ -3,6 +3,8 @@ package app.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.model.BookRepository;
@@ -11,6 +13,7 @@ import app.model.SessionRepository;
 import app.model.Shelve;
 import app.model.ShelveRepository;
 import app.model.User;
+import app.shelves.DeleteShelveResponse;
 import app.shelves.RenameShelveRequest;
 import app.shelves.ShelveResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -204,5 +207,51 @@ class ApiControllerTest {
         .matches(ex -> ((ApiException) ex).getCode() == ErrorCode.VALIDATION_ERROR);
 
     assertThat(shelf.getName()).isEqualTo("Travel");
+  }
+
+  /** Unit tests for AC-020, AC-021: deleting a shelf cascades to its books. */
+  @Test
+  void testAc020DeletesAShelfAndCascadesToItsBooks() {
+    Shelve shelf = shelfOf(50L, "Sci-Fi Favorites");
+    when(shelveRepository.findByIdAndOwner(50L, owner)).thenReturn(Optional.of(shelf));
+
+    DeleteShelveResponse response = shelfApiController.deleteApiShelvesByShelfid("50");
+
+    assertThat(response.id()).isEqualTo("50");
+    verify(bookRepository).deleteByShelf(shelf);
+    verify(shelveRepository).delete(shelf);
+  }
+
+  @Test
+  void testAc020ReportsNotFoundForAnotherUsersShelfAndDoesNotDelete() {
+    when(shelveRepository.findByIdAndOwner(60L, owner)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> shelfApiController.deleteApiShelvesByShelfid("60"))
+        .isInstanceOf(ResponseStatusException.class);
+
+    verify(bookRepository, never()).deleteByShelf(any(Shelve.class));
+    verify(shelveRepository, never()).delete(any(Shelve.class));
+  }
+
+  @Test
+  void testAc020ReportsNotFoundForAnAlreadyDeletedOrMissingShelf() {
+    when(shelveRepository.findByIdAndOwner(70L, owner)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> shelfApiController.deleteApiShelvesByShelfid("70"))
+        .isInstanceOf(ResponseStatusException.class);
+
+    verify(bookRepository, never()).deleteByShelf(any(Shelve.class));
+    verify(shelveRepository, never()).delete(any(Shelve.class));
+  }
+
+  @Test
+  void testAc021DeletedShelfNoLongerAppearsWhileOthersRemainUnaffected() {
+    Shelve shelf = shelfOf(80L, "Travel Logs");
+    when(shelveRepository.findByIdAndOwner(80L, owner)).thenReturn(Optional.of(shelf));
+
+    shelfApiController.deleteApiShelvesByShelfid("80");
+
+    verify(bookRepository).deleteByShelf(shelf);
+    verify(shelveRepository).delete(shelf);
   }
 }

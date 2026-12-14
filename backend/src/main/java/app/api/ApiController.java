@@ -8,6 +8,7 @@ import app.model.Shelve;
 import app.model.ShelveRepository;
 import app.model.User;
 import app.security.SignOutResponse;
+import app.shelves.DeleteShelveResponse;
 import app.shelves.RenameShelveRequest;
 import app.shelves.ShelveResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -184,13 +185,17 @@ public class ApiController {
       operationId = "delete_api_shelves_by_shelfid",
       summary =
           "Delete one of the user's shelves, cascading to its books. Other users' shelves report not found.")
+  @ApiResponse(
+      responseCode = "404",
+      description = "The shelf does not exist, or belongs to another user.",
+      content = @Content(schema = @Schema(implementation = ApiError.class)))
   @DeleteMapping("/api/shelves/{shelfId}")
-  public Map<String, String> deleteApiShelvesByShelfid(@PathVariable("shelfId") String shelfId) {
+  public DeleteShelveResponse deleteApiShelvesByShelfid(@PathVariable("shelfId") String shelfId) {
     User owner = currentUser();
     Shelve shelf = findOwnedShelf(shelfId, owner);
-    bookRepository.deleteAll(bookRepository.findByShelfOrderByCreatedAtDesc(shelf));
+    bookRepository.deleteByShelf(shelf);
     shelveRepository.delete(shelf);
-    return Map.of();
+    return new DeleteShelveResponse(shelfId);
   }
 
   /**

@@ -18,4 +18,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
   /** A book by id, but only when its shelf belongs to this owner. */
   @Query("select b from Book b where b.id = :id and b.shelf.owner = :owner")
   Optional<Book> findByIdAndOwner(@Param("id") Long id, @Param("owner") User owner);
+
+  /** Delete every book on this shelf, used when the shelf itself is deleted. */
+  void deleteByShelf(Shelve shelf);
 }

@@ -318,6 +318,60 @@ describe("my shelves screen", () => {
     expect(component.renameError()).toBe("That name is 101 characters. Shelf names stop at 100.");
   });
 
+  it("[AC-020] deletes a shelf that contains books, removing the shelf and all its books", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok([{ id: "shf_1", name: "To Read", bookCount: 3 }]));
+    vi.spyOn(api, "DELETE").mockResolvedValue(ok({}));
+
+    const fixture = await setup();
+    const el: HTMLElement = fixture.nativeElement;
+    const deleteBtn = Array.from(el.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "Delete",
+    ) as HTMLButtonElement;
+    deleteBtn.click();
+    await fixture.whenStable();
+
+    expect(el.textContent).toContain(
+      'Delete "To Read" and the 3 books on it? This cannot be undone.',
+    );
+
+    const confirmBtn = Array.from(el.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "Delete shelf",
+    ) as HTMLButtonElement;
+    confirmBtn.click();
+    await fixture.whenStable();
+
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    expect(api.DELETE).toHaveBeenCalledWith("/api/shelves/{shelfId}", {
+      params: { path: { shelfId: "shf_1" } },
+    });
+    expect(component.shelves().length).toBe(0);
+    expect(component.notice()).toBe('Shelf "To Read" and its 3 books are deleted.');
+    expect(el.querySelector('[id="shelf-name"]')).toBeTruthy();
+    expect(el.textContent).toContain("Your library has no shelves yet");
+  });
+
+  it("[AC-021] a deleted shelf and its books no longer appear when the shelves are viewed again", async () => {
+    const get = vi.spyOn(api, "GET");
+    get.mockResolvedValueOnce(ok([{ id: "shf_1", name: "To Read", bookCount: 3 }]));
+    vi.spyOn(api, "DELETE").mockResolvedValue(ok({}));
+
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const shelf = component.shelves()[0];
+
+    await component.deleteShelf(shelf);
+    await fixture.whenStable();
+
+    get.mockResolvedValueOnce(ok([]));
+    await component.refresh();
+    await fixture.whenStable();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(component.shelves().length).toBe(0);
+    expect(text).toContain("0 shelves");
+    expect(text).toContain("Your library has no shelves yet");
+  });
+
   it("[AC-006] ends the local session and returns to sign-in even if the sign-out call fails", async () => {
     setSessionToken(crypto.randomUUID());
     vi.spyOn(api, "GET").mockResolvedValue(ok([]));
