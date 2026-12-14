@@ -3,6 +3,13 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start releases -->
+## 969267a5f825 — 2026-12-14
+
+**Commit:** `969267a`
+
+**Delivered:**
+- US-013: Delete a book
+
 ## 869d4eeb3ad0 — 2026-12-14
 
 **Commit:** `869d4ee`
