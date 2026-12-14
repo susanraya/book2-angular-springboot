@@ -7,7 +7,11 @@ Pushes to `main` run `.github/workflows/deploy.yml`, which builds the API image 
 <!-- sdlc:auto:end how-it-deploys -->
 
 <!-- sdlc:auto:start environments -->
-_No environments recorded._
+| Name | Service | Runtime | Scaling | Environment |
+|---|---|---|---|---|
+| Angular SPA | Static site hosting (S3 + CloudFront) | Static files (Angular 22 build) | CDN edge caching | dev |
+| Bookshelf API | Containerised Spring Boot app (ECS Fargate / small EC2) | JVM, Spring Boot 4.1 | Single small task for dev; horizontal scaling available | dev |
+| PostgreSQL | Amazon RDS for PostgreSQL | PostgreSQL 16 | Single small managed instance | dev |
 <!-- sdlc:auto:end environments -->
 
 <!-- sdlc:auto:start live -->
@@ -15,5 +19,12 @@ _Not deployed yet._
 <!-- sdlc:auto:end live -->
 
 <!-- sdlc:auto:start topology -->
-_No deployment topology recorded._
+```mermaid
+graph LR
+  n_Angular_SPA["Angular SPA<br/>Static site hosting (S3 + CloudFront)"]
+  n_Bookshelf_API["Bookshelf API<br/>Containerised Spring Boot app (ECS Fargate / small EC2)"]
+  n_PostgreSQL["PostgreSQL<br/>Amazon RDS for PostgreSQL"]
+  n_Angular_SPA -->|"HTTPS"| n_Bookshelf_API
+  n_Bookshelf_API -->|"TLS (PostgreSQL wire protocol)"| n_PostgreSQL
+```
 <!-- sdlc:auto:end topology -->
