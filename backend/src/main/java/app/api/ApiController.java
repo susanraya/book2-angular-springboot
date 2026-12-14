@@ -1,6 +1,5 @@
 package app.api;
 
-import app.model.Book;
 import app.model.BookRepository;
 import app.model.Session;
 import app.model.SessionRepository;
@@ -18,7 +17,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.LocalDateTime;
-import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -192,30 +190,11 @@ public class ApiController {
     return new DeleteShelveResponse(shelfId);
   }
 
-  /** Delete one of the user's books. Other users' books report not found. */
-  @Operation(
-      operationId = "delete_api_books_by_bookid",
-      summary = "Delete one of the user's books. Other users' books report not found.")
-  @DeleteMapping("/api/books/{bookId}")
-  public Map<String, String> deleteApiBooksByBookid(@PathVariable("bookId") String bookId) {
-    User owner = currentUser();
-    Book book = findOwnedBook(bookId, owner);
-    bookRepository.delete(book);
-    return Map.of();
-  }
-
   private Shelve findOwnedShelf(String shelfId, User owner) {
     Long id = parseId(shelfId);
     return shelveRepository
         .findByIdAndOwner(id, owner)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Shelf not found."));
-  }
-
-  private Book findOwnedBook(String bookId, User owner) {
-    Long id = parseId(bookId);
-    return bookRepository
-        .findByIdAndOwner(id, owner)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Book not found."));
   }
 
   private static Long parseId(String raw) {

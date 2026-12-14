@@ -369,6 +369,71 @@ describe("shelf screen", () => {
     expect(text).toContain("Mark as read");
   });
 
+  it("[AC-029] deleting a book removes it from the shelf and it no longer appears", async () => {
+    select("shf_1", "To Read");
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok([
+        {
+          id: "bk_1",
+          title: "Piranesi",
+          author: "Susanna Clarke",
+          read: false,
+          createdAt: "2026-12-01T00:00:00",
+        },
+      ]),
+    );
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+
+    vi.spyOn(api, "DELETE").mockResolvedValue(ok({ id: "bk_1" }));
+    await component.confirmDelete(component.books()[0]);
+    await fixture.whenStable();
+
+    expect(api.DELETE).toHaveBeenCalledWith("/api/books/{bookId}", {
+      params: { path: { bookId: "bk_1" } },
+    });
+    expect(component.books().length).toBe(0);
+    expect(component.toast()).toBe("Piranesi is off To Read.");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("Nothing on this shelf yet");
+  });
+
+  it("[AC-030] after deleting a book from a full shelf, a new book can be added", async () => {
+    select("shf_1", "To Read");
+    const full = Array.from({ length: 50 }, (_, i) => ({
+      id: "bk_" + i,
+      title: "Book " + i,
+      author: "Author " + i,
+      read: false,
+      createdAt: "2026-12-01T00:00:00",
+    }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok(full));
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+
+    vi.spyOn(api, "DELETE").mockResolvedValue(ok({ id: "bk_0" }));
+    await component.confirmDelete(component.books()[0]);
+    await fixture.whenStable();
+    expect(component.books().length).toBe(49);
+
+    component.title.set("New book");
+    component.author.set("New author");
+    vi.spyOn(api, "POST").mockResolvedValue(
+      ok({ id: "bk_new", title: "New book", author: "New author", read: false }),
+    );
+    await component.addBook();
+    await fixture.whenStable();
+
+    expect(api.POST).toHaveBeenCalledWith("/api/shelves/{shelfId}/books", {
+      params: { path: { shelfId: "shf_1" } },
+      body: { title: "New book", author: "New author" },
+    });
+    expect(component.books().length).toBe(50);
+    expect(component.formError()).toBe("");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("New book");
+  });
+
   it("[AC-026] an empty shelf shows an empty list with no error", async () => {
     select("shf_1", "To Read");
     vi.spyOn(api, "GET").mockResolvedValue(ok([]));

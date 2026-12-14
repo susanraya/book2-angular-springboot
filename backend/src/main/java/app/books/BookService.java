@@ -54,6 +54,16 @@ public class BookService {
     return toResponse(book);
   }
 
+  /**
+   * Deletes this owner's book, removing it from its shelf. Rejects a book id this owner does not
+   * have.
+   */
+  public DeleteBookResponse deleteBook(User owner, String bookId) {
+    Book book = findOwnedBook(bookId, owner);
+    bookRepository.delete(book);
+    return new DeleteBookResponse(bookId);
+  }
+
   private Book findOwnedBook(String bookId, User owner) {
     Long id = parseId(bookId, ErrorCode.BOOK_NOT_FOUND);
     return bookRepository

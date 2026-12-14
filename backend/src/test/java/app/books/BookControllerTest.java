@@ -78,4 +78,14 @@ class BookControllerTest {
 
     assertThat(response).isEqualTo(expected);
   }
+
+  @Test
+  void testAc029DelegatesDeletionToTheService() {
+    DeleteBookResponse expected = new DeleteBookResponse("401");
+    when(bookService.deleteBook(owner, "401")).thenReturn(expected);
+
+    DeleteBookResponse response = bookController.deleteApiBooksByBookid("401");
+
+    assertThat(response).isEqualTo(expected);
+  }
 }
