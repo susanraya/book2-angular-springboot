@@ -1,1 +1,2 @@
 org.springframework.test.context.TestExecutionListener=app.RollbackEachTestListener
+org.springframework.context.ApplicationContextInitializer=app.IntegrationTestSessionTimeoutInitializer
