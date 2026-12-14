@@ -1,8 +1,9 @@
 // @ts-nocheck -- generated from the approved design under its plain-JavaScript contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import { Component, signal, effect } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
+import { api } from "@/api/client";
 import { ScreenBase } from "@/lib/screen-base";
 import { UI_KIT } from "@/lib/ui";
 const template = `
@@ -212,52 +213,48 @@ const template = `
   template,
 })
 export default class Screen extends ScreenBase {
-  email = signal('');
-  password = signal('');
+  email = signal("");
+  password = signal("");
   showPassword = signal(false);
   submitting = signal(false);
   created = signal(false);
-  createdEmail = signal('');
-  emailError = signal('');
+  createdEmail = signal("");
+  emailError = signal("");
   emailTaken = signal(false);
-  passwordError = signal('');
-  formError = signal('');
-  attempts = signal(0);
-
-  registered = [
-    'mara.lindqvist@novamail.se',
-    'tobias.hall@kestrelbooks.co.uk',
-    'june.okafor@inboxly.com'
-  ];
+  passwordError = signal("");
+  formError = signal("");
 
   spines = [
-    { id: 's1', h: 26, o: 0.9, d: 0 },
-    { id: 's2', h: 38, o: 0.75, d: 60 },
-    { id: 's3', h: 20, o: 0.55, d: 120 },
-    { id: 's4', h: 33, o: 0.85, d: 180 },
-    { id: 's5', h: 42, o: 0.65, d: 240 },
-    { id: 's6', h: 16, o: 0.4, d: 300 }
+    { id: "s1", h: 26, o: 0.9, d: 0 },
+    { id: "s2", h: 38, o: 0.75, d: 60 },
+    { id: "s3", h: 20, o: 0.55, d: 120 },
+    { id: "s4", h: 33, o: 0.85, d: 180 },
+    { id: "s5", h: 42, o: 0.65, d: 240 },
+    { id: "s6", h: 16, o: 0.4, d: 300 },
   ];
 
   features = [
-    { id: 'f1', text: 'Shelves you name yourself, up to 100 characters, with no two of the same name.' },
-    { id: 'f2', text: 'Up to 50 books on a shelf, each with a title and an author, newest first.' },
-    { id: 'f3', text: 'One tap marks a book read, and one more marks it not read again.' }
+    {
+      id: "f1",
+      text: "Shelves you name yourself, up to 100 characters, with no two of the same name.",
+    },
+    { id: "f2", text: "Up to 50 books on a shelf, each with a title and an author, newest first." },
+    { id: "f3", text: "One tap marks a book read, and one more marks it not read again." },
   ];
 
   clearEmailError = effect(() => {
     this.email();
-    this.emailError.set('');
+    this.emailError.set("");
     this.emailTaken.set(false);
-    this.formError.set('');
+    this.formError.set("");
   });
 
   clearPasswordError = effect(() => {
     this.password();
-    this.passwordError.set('');
+    this.passwordError.set("");
   });
 
-  submit() {
+  async submit() {
     if (this.submitting() || this.created()) return;
 
     const address = this.email().trim();
@@ -265,54 +262,52 @@ export default class Screen extends ScreenBase {
     let invalid = false;
 
     if (!address) {
-      this.emailError.set('Enter the email address you will sign in with.');
+      this.emailError.set("Enter the email address you will sign in with.");
       invalid = true;
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address)) {
-      this.emailError.set('That is not a valid email address. Check the @ sign and the domain.');
+      this.emailError.set("That is not a valid email address. Check the @ sign and the domain.");
       invalid = true;
     }
 
     if (!secret) {
-      this.passwordError.set('Choose a password for this account.');
+      this.passwordError.set("Choose a password for this account.");
       invalid = true;
     } else if (secret.length < 10) {
-      this.passwordError.set('Use at least 10 characters. Yours has ' + secret.length + '.');
+      this.passwordError.set("Use at least 10 characters. Yours has " + secret.length + ".");
       invalid = true;
     }
 
     if (invalid) return;
 
-    this.formError.set('');
+    this.formError.set("");
     this.submitting.set(true);
 
-    setTimeout(() => {
-      this.submitting.set(false);
-      const taken = this.registered.indexOf(address.toLowerCase()) > -1;
+    const { error, response } = await api.POST("/api/auth/sign-up", {
+      body: { email: address, password: secret },
+    });
 
-      if (taken) {
-        const tries = this.attempts() + 1;
-        this.attempts.set(tries);
+    this.submitting.set(false);
+
+    if (error) {
+      if (response.status === 409) {
         this.emailTaken.set(true);
-        this.emailError.set('That email is already in use.');
-        if (tries >= 3) {
-          this.formError.set('Three sign-up attempts in a row were refused, so this browser is paused for a minute. Your email and password are still in the fields.');
-        }
-        return;
+        this.emailError.set("That email is already in use.");
+      } else {
+        this.formError.set(error.message || "The request contains invalid or missing input.");
       }
+      return;
+    }
 
-      this.attempts.set(0);
-      this.createdEmail.set(address);
-      this.created.set(true);
-    }, 900);
+    this.createdEmail.set(address);
+    this.created.set(true);
   }
 
   startOver() {
     this.created.set(false);
-    this.createdEmail.set('');
-    this.email.set('');
-    this.password.set('');
+    this.createdEmail.set("");
+    this.email.set("");
+    this.password.set("");
     this.showPassword.set(false);
-    this.attempts.set(0);
-    this.formError.set('');
+    this.formError.set("");
   }
 }

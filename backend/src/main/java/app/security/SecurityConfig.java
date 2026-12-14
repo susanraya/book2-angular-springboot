@@ -9,8 +9,8 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * Lets every request through until a ticket adds real authentication.
  *
- * <p>Spring Security, once on the classpath, locks every endpoint behind a generated password,
- * the health check included. The ticket that implements authentication narrows {@code
+ * <p>Spring Security, once on the classpath, locks every endpoint behind a generated password, the
+ * health check included. The ticket that implements authentication narrows {@code
  * authorizeHttpRequests} here, and adds its filter to this chain.
  */
 @Configuration

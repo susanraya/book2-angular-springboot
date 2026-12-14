@@ -1,5 +1,5 @@
 // @ts-nocheck -- generated from the approved design under its plain-JavaScript contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import { Component, signal, computed } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
@@ -312,38 +312,87 @@ const template = `
 })
 export default class Screen extends ScreenBase {
   MAX = 50;
-  glass = 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px, rgba(255, 255, 255, 0.35) 0px 1px 0px 0px inset';
-  userEmail = 'susan.raya@quorq.ai';
+  glass = "rgba(0, 0, 0, 0.05) 0px 1px 2px 0px, rgba(255, 255, 255, 0.35) 0px 1px 0px 0px inset";
+  userEmail = "susan.raya@quorq.ai";
 
   filters = [
-    { value: 'all', label: 'All' },
-    { value: 'unread', label: 'Not read' },
-    { value: 'read', label: 'Read' }
+    { value: "all", label: "All" },
+    { value: "unread", label: "Not read" },
+    { value: "read", label: "Read" },
   ];
 
-  shelf = signal({ id: 'shl_3', name: 'Winter reading' });
-  synced = signal('Updated 2 minutes ago');
+  shelf = signal({ id: "shl_3", name: "Winter reading" });
+  synced = signal("Updated 2 minutes ago");
   loading = signal(false);
 
   books = signal([
-    { id: 'bk_2041', title: 'The Covenant of Water', author: 'Abraham Verghese', read: false, added: 'Added 12 December' },
-    { id: 'bk_2039', title: 'Tomorrow, and Tomorrow, and Tomorrow', author: 'Gabrielle Zevin', read: true, added: 'Added 9 December' },
-    { id: 'bk_2036', title: 'Piranesi', author: 'Susanna Clarke', read: true, added: 'Added 6 December' },
-    { id: 'bk_2031', title: 'Chip War', author: 'Chris Miller', read: false, added: 'Added 3 December' },
-    { id: 'bk_2028', title: 'The Wager', author: 'David Grann', read: true, added: 'Added 29 November' },
-    { id: 'bk_2024', title: 'Klara and the Sun', author: 'Kazuo Ishiguro', read: false, added: 'Added 24 November' },
-    { id: 'bk_2019', title: 'Hamnet', author: "Maggie O'Farrell", read: true, added: 'Added 18 November' },
-    { id: 'bk_2011', title: 'A Fine Balance', author: 'Rohinton Mistry', read: false, added: 'Added 11 November', stale: true }
+    {
+      id: "bk_2041",
+      title: "The Covenant of Water",
+      author: "Abraham Verghese",
+      read: false,
+      added: "Added 12 December",
+    },
+    {
+      id: "bk_2039",
+      title: "Tomorrow, and Tomorrow, and Tomorrow",
+      author: "Gabrielle Zevin",
+      read: true,
+      added: "Added 9 December",
+    },
+    {
+      id: "bk_2036",
+      title: "Piranesi",
+      author: "Susanna Clarke",
+      read: true,
+      added: "Added 6 December",
+    },
+    {
+      id: "bk_2031",
+      title: "Chip War",
+      author: "Chris Miller",
+      read: false,
+      added: "Added 3 December",
+    },
+    {
+      id: "bk_2028",
+      title: "The Wager",
+      author: "David Grann",
+      read: true,
+      added: "Added 29 November",
+    },
+    {
+      id: "bk_2024",
+      title: "Klara and the Sun",
+      author: "Kazuo Ishiguro",
+      read: false,
+      added: "Added 24 November",
+    },
+    {
+      id: "bk_2019",
+      title: "Hamnet",
+      author: "Maggie O'Farrell",
+      read: true,
+      added: "Added 18 November",
+    },
+    {
+      id: "bk_2011",
+      title: "A Fine Balance",
+      author: "Rohinton Mistry",
+      read: false,
+      added: "Added 11 November",
+      stale: true,
+    },
   ]);
 
-  title = signal('');
-  author = signal('');
-  query = signal('');
-  filter = signal('all');
-  fieldErrors = signal({ title: '', author: '' });
-  formError = signal('');
-  listError = signal('');
-  toast = signal('');
+  title = signal("");
+  author = signal("");
+  query = signal("");
+  filter = signal("all");
+  fieldErrors = signal({ title: "", author: "" });
+  formError = signal("");
+  listError = signal("");
+  toast = signal("");
   confirmId = signal(null);
 
   readCount = computed(() => this.books().filter((b) => b.read).length);
@@ -353,8 +402,8 @@ export default class Screen extends ScreenBase {
     const q = this.query().trim().toLowerCase();
     const f = this.filter();
     return this.books().filter((b) => {
-      const byStatus = f === 'all' ? true : f === 'read' ? b.read : !b.read;
-      const byText = q === '' ? true : (b.title + ' ' + b.author).toLowerCase().indexOf(q) > -1;
+      const byStatus = f === "all" ? true : f === "read" ? b.read : !b.read;
+      const byText = q === "" ? true : (b.title + " " + b.author).toLowerCase().indexOf(q) > -1;
       return byStatus && byText;
     });
   });
@@ -364,23 +413,23 @@ export default class Screen extends ScreenBase {
     const out = [];
     for (let i = 0; i < this.MAX; i++) {
       const b = list[list.length - 1 - i];
-      out.push(b ? (b.read ? 'read' : 'unread') : 'free');
+      out.push(b ? (b.read ? "read" : "unread") : "free");
     }
     return out;
   });
 
   tint(pct) {
-    return 'color-mix(in srgb, ' + this.brand.primaryColor + ' ' + pct + '%, transparent)';
+    return "color-mix(in srgb, " + this.brand.primaryColor + " " + pct + "%, transparent)";
   }
 
   count(value) {
-    if (value === 'all') return this.books().length;
-    if (value === 'read') return this.readCount();
+    if (value === "all") return this.books().length;
+    if (value === "read") return this.readCount();
     return this.books().length - this.readCount();
   }
 
   focusTitle() {
-    const el = document.getElementById('book-title');
+    const el = document.getElementById("book-title");
     if (el) el.focus();
   }
 
@@ -388,34 +437,48 @@ export default class Screen extends ScreenBase {
     const t = this.title().trim();
     const a = this.author().trim();
     const errs = {
-      title: t ? '' : 'Enter the book title.',
-      author: a ? '' : 'Enter the author.'
+      title: t ? "" : "Enter the book title.",
+      author: a ? "" : "Enter the author.",
     };
     this.fieldErrors.set(errs);
     if (errs.title || errs.author) {
-      this.formError.set('');
-      this.toast.set('');
+      this.formError.set("");
+      this.toast.set("");
       return;
     }
     if (this.books().length >= this.MAX) {
-      this.formError.set(this.shelf().name + ' is full at ' + this.MAX + ' books. Delete a book to free a slot, then add this one again.');
+      this.formError.set(
+        this.shelf().name +
+          " is full at " +
+          this.MAX +
+          " books. Delete a book to free a slot, then add this one again.",
+      );
       return;
     }
-    this.formError.set('');
+    this.formError.set("");
     this.books.update((list) => [
-      { id: 'bk_' + (2100 + list.length), title: t, author: a, read: false, added: 'Added just now', isNew: true },
-      ...list
+      {
+        id: "bk_" + (2100 + list.length),
+        title: t,
+        author: a,
+        read: false,
+        added: "Added just now",
+        isNew: true,
+      },
+      ...list,
     ]);
-    this.toast.set(t + ' is on ' + this.shelf().name + ', marked not read.');
-    this.listError.set('');
-    this.title.set('');
-    this.author.set('');
+    this.toast.set(t + " is on " + this.shelf().name + ", marked not read.");
+    this.listError.set("");
+    this.title.set("");
+    this.author.set("");
     this.focusTitle();
   }
 
   toggleRead(book) {
-    this.books.update((list) => list.map((b) => (b.id === book.id ? { ...b, read: !b.read, isNew: false } : b)));
-    this.toast.set(book.title + (book.read ? ' is back to not read.' : ' is marked read.'));
+    this.books.update((list) =>
+      list.map((b) => (b.id === book.id ? { ...b, read: !b.read, isNew: false } : b)),
+    );
+    this.toast.set(book.title + (book.read ? " is back to not read." : " is marked read."));
   }
 
   askDelete(id) {
@@ -430,17 +493,20 @@ export default class Screen extends ScreenBase {
     this.books.update((list) => list.filter((b) => b.id !== book.id));
     this.confirmId.set(null);
     if (book.stale) {
-      this.listError.set(book.title + ' was already deleted in another session, so there was nothing left to remove. The shelf above is up to date.');
-      this.toast.set('');
+      this.listError.set(
+        book.title +
+          " was already deleted in another session, so there was nothing left to remove. The shelf above is up to date.",
+      );
+      this.toast.set("");
       return;
     }
-    this.listError.set('');
-    this.toast.set(book.title + ' is off ' + this.shelf().name + '.');
+    this.listError.set("");
+    this.toast.set(book.title + " is off " + this.shelf().name + ".");
   }
 
   resetView() {
-    this.query.set('');
-    this.filter.set('all');
+    this.query.set("");
+    this.filter.set("all");
   }
 
   refresh() {
@@ -449,7 +515,7 @@ export default class Screen extends ScreenBase {
     this.confirmId.set(null);
     setTimeout(() => {
       this.loading.set(false);
-      this.synced.set('Updated just now');
+      this.synced.set("Updated just now");
     }, 700);
   }
 }
