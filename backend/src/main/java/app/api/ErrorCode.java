@@ -27,7 +27,10 @@ public enum ErrorCode {
   SHELF_NAME_TAKEN(HttpStatus.CONFLICT, "You already have a shelf with this name."),
 
   /** The shelf id does not exist, or belongs to another user. */
-  SHELF_NOT_FOUND(HttpStatus.NOT_FOUND, "Shelf not found.");
+  SHELF_NOT_FOUND(HttpStatus.NOT_FOUND, "Shelf not found."),
+
+  /** The shelf already holds MAX_BOOKS_PER_SHELF books; another book cannot be added to it. */
+  SHELF_FULL(HttpStatus.CONFLICT, "This shelf is full.");
 
   private final HttpStatus status;
   private final String message;

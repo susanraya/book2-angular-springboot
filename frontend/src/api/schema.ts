@@ -187,6 +187,10 @@ export interface components {
             code?: string;
             message?: string;
         };
+        AddBookRequest: {
+            title: string;
+            author: string;
+        };
         SignUpRequest: {
             /** Format: email */
             email: string;
@@ -300,23 +304,37 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: string;
-                };
+                "application/json": components["schemas"]["AddBookRequest"];
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description The title or the author is missing. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The shelf does not exist, or belongs to another user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The shelf already holds the maximum number of books. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

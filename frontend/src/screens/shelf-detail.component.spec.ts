@@ -149,4 +149,112 @@ describe("shelf screen", () => {
 
     expect(component.notFound()).toBe(true);
   });
+
+  it("[AC-022] adding a book with a title and an author adds it to the shelf as not-read", async () => {
+    select("shf_1", "To Read");
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+
+    component.title.set("Piranesi");
+    component.author.set("Susanna Clarke");
+    vi.spyOn(api, "POST").mockResolvedValue(
+      ok({ id: "bk_9", title: "Piranesi", author: "Susanna Clarke", read: false }),
+    );
+    await component.addBook();
+    await fixture.whenStable();
+
+    expect(api.POST).toHaveBeenCalledWith("/api/shelves/{shelfId}/books", {
+      params: { path: { shelfId: "shf_1" } },
+      body: { title: "Piranesi", author: "Susanna Clarke" },
+    });
+    expect(component.books().length).toBe(1);
+    expect(component.books()[0].title).toBe("Piranesi");
+    expect(component.books()[0].read).toBe(false);
+    expect(component.toast()).toContain("Piranesi is on To Read, marked not read.");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("Piranesi is on To Read, marked not read.");
+  });
+
+  it("[AC-023] a missing title reports that title and author are required and does not add the book", async () => {
+    select("shf_1", "To Read");
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const postSpy = vi.spyOn(api, "POST");
+
+    component.title.set("");
+    component.author.set("Susanna Clarke");
+    await component.addBook();
+    await fixture.whenStable();
+
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(component.books().length).toBe(0);
+    expect(component.fieldErrors().title).toBe("Enter the book title.");
+    expect(component.fieldErrors().author).toBe("");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("Enter the book title.");
+  });
+
+  it("[AC-023] a missing author reports that title and author are required and does not add the book", async () => {
+    select("shf_1", "To Read");
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const postSpy = vi.spyOn(api, "POST");
+
+    component.title.set("Piranesi");
+    component.author.set("");
+    await component.addBook();
+    await fixture.whenStable();
+
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(component.books().length).toBe(0);
+    expect(component.fieldErrors().author).toBe("Enter the author.");
+    expect(component.fieldErrors().title).toBe("");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("Enter the author.");
+  });
+
+  it("[AC-024] a shelf already holding MAX_BOOKS_PER_SHELF books reports the shelf is full and does not add the book", async () => {
+    select("shf_1", "To Read");
+    const full = Array.from({ length: 50 }, (_, i) => ({
+      id: "bk_" + i,
+      title: "Book " + i,
+      author: "Author " + i,
+      read: false,
+      createdAt: "2026-12-01T00:00:00",
+    }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok(full));
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+    const postSpy = vi.spyOn(api, "POST");
+
+    component.title.set("One too many");
+    component.author.set("Someone");
+    await component.addBook();
+    await fixture.whenStable();
+
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(component.books().length).toBe(50);
+    expect(component.formError()).toContain("To Read is full at 50 books.");
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("To Read is full at 50 books.");
+  });
+
+  it("[AC-024] the backend reporting a full shelf (409) also reports the shelf is full and does not add the book", async () => {
+    select("shf_1", "To Read");
+    vi.spyOn(api, "GET").mockResolvedValue(ok([]));
+    const fixture = await setup();
+    const component = fixture.componentInstance as InstanceType<typeof Screen>;
+
+    component.title.set("One too many");
+    component.author.set("Someone");
+    vi.spyOn(api, "POST").mockResolvedValue(fail(409, "SHELF_FULL", "Shelf is full"));
+    await component.addBook();
+    await fixture.whenStable();
+
+    expect(component.books().length).toBe(0);
+    expect(component.formError()).toContain("To Read is full at 50 books.");
+  });
 });

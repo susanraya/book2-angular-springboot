@@ -46,9 +46,6 @@ public class ApiController {
 
   private static final String BEARER_PREFIX = "Bearer ";
 
-  /** Default cap on how many books a single shelf may hold (ARCH-PATH-add-book-limit). */
-  private static final int MAX_BOOKS_PER_SHELF = 50;
-
   private final SessionRepository sessionRepository;
   private final ShelveRepository shelveRepository;
   private final BookRepository bookRepository;
@@ -216,38 +213,6 @@ public class ApiController {
       response.add(bookResponse(book));
     }
     return response;
-  }
-
-  /**
-   * Add a book with required title and author to one of the user's shelves; starts as not-read.
-   * Rejects missing fields and a full shelf.
-   */
-  @Operation(
-      operationId = "post_api_shelves_by_shelfid_books",
-      summary =
-          "Add a book with required title and author to one of the user's shelves; starts as not-read. Rejects missing fields and a full shelf.")
-  @PostMapping("/api/shelves/{shelfId}/books")
-  public Map<String, Object> postApiShelvesByShelfidBooks(
-      @PathVariable("shelfId") String shelfId,
-      @RequestBody(required = false) Map<String, String> body) {
-    User owner = currentUser();
-    Shelve shelf = findOwnedShelf(shelfId, owner);
-    String title = body == null ? null : body.get("title");
-    String author = body == null ? null : body.get("author");
-    if (title == null || title.isBlank() || author == null || author.isBlank()) {
-      throw ErrorCode.VALIDATION_ERROR.toException();
-    }
-    if (bookRepository.countByShelf(shelf) >= MAX_BOOKS_PER_SHELF) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "This shelf is full.");
-    }
-    Book book = new Book();
-    book.setShelf(shelf);
-    book.setTitle(title);
-    book.setAuthor(author);
-    book.setRead(false);
-    book.setCreatedAt(LocalDateTime.now());
-    book = bookRepository.save(book);
-    return bookResponse(book);
   }
 
   /** Toggle a book between read and not-read. Other users' books report not found. */
